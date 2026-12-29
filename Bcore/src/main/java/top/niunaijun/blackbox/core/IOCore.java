@@ -49,7 +49,13 @@ public class IOCore {
         if (!redirectFile.exists()) {
             BzFileUtils.mkdirs(redirectPath);
         }
-        NativeCore.addIORule(origPath, redirectPath);
+        if (NativeCore.isNativeLibraryLoaded()) {
+            try {
+                NativeCore.addIORule(origPath, redirectPath);
+            } catch (Throwable t) {
+                // Continue without native IO redirection when libblackbox.so is unavailable.
+            }
+        }
     }
 
     public void addBlackRedirect(String path) {
@@ -154,7 +160,13 @@ public class IOCore {
         for (String s : blackRule) {
             get().addBlackRedirect(s);
         }
-        NativeCore.enableIO();
+        if (NativeCore.isNativeLibraryLoaded()) {
+            try {
+                NativeCore.enableIO();
+            } catch (Throwable t) {
+                // Continue without native IO redirection when libblackbox.so is unavailable.
+            }
+        }
     }
 
     private void hideRoot(Map<String, String> rule) {

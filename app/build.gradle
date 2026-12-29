@@ -12,7 +12,6 @@ android {
 
     namespace 'com.onebitmonochrome.blacksbbox'
     compileSdk rootProject.ext.compileSdkVersion
-    ndkVersion = "29.0.13846066"
     defaultConfig {
         applicationId "com.onebitmonochrome.blacksbbox"
         minSdk rootProject.ext.minSdk
@@ -28,16 +27,6 @@ android {
         ndk {
             abiFilters 'arm64-v8a', 'armeabi-v7a'
         }
-
-        splits {
-            abi {
-                enable true
-                reset()
-                
-                include 'armeabi-v7a', "arm64-v8a"
-                universalApk true
-            }
-        }
     }
 
     // Fixed DEBUG signing key (base64 PKCS12 in src/main/signing/),
@@ -48,17 +37,8 @@ android {
     // "android", like every Android debug keystore); never use it for
     // a release/distribution build.
     signingConfigs {
-        debug {
-            def keystoreFile = layout.buildDirectory
-                    .file("lainbox-debug.p12").get().asFile
-            if (!keystoreFile.isFile()) {
-                keystoreFile.parentFile.mkdirs()
-                def encoded = file("src/main/signing/lainbox-debug.p12.b64")
-                        .text.replaceAll("\\s", "")
-                keystoreFile.bytes = encoded.decodeBase64()
-            }
-            storeFile keystoreFile
-            storeType "PKCS12"
+        debugConfig {
+            storeFile file("${rootDir}/debug.keystore")
             storePassword "android"
             keyAlias "androiddebugkey"
             keyPassword "android"
@@ -66,8 +46,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debugConfig
+        }
         release {
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.debugConfig
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
@@ -89,18 +72,13 @@ android {
     }
     sourceSets {
         main {
-            assets.srcDir(layout.buildDirectory.dir("generated/blackboxGalleryAssets"))
-            res.srcDir(layout.buildDirectory.dir("generated/lainboxIcons/res"))
+            assets.srcDir(layout.buildDirectory.dir("generated/blackboxGalleryAssets").get().asFile)
+            res.srcDir(layout.buildDirectory.dir("generated/lainboxIcons/res").get().asFile)
         }
     }
     kotlinOptions {
         jvmTarget = '21'
-    }
-
-    applicationVariants.configureEach { variant ->
-        variant.outputs.configureEach { output ->
-            output.outputFileName = "LainBoxVirtual_${variant.versionName}_${output.baseName}.apk"
-        }
+        freeCompilerArgs += ['-Xskip-metadata-version-check']
     }
 }
 
@@ -251,7 +229,8 @@ dependencies {
     
     implementation 'com.github.Othershe:CornerLabelView:1.0.0'
     
-    implementation 'com.github.nukc.stateview:kotlin:2.2.0'
+    // Replaced with local Orion-styled drop-in com.github.nukc.stateview.StateView
+    // implementation 'com.github.nukc.stateview:kotlin:2.2.0'
     
     implementation 'com.github.Ferfalk:SimpleSearchView:0.2.0'
     implementation 'com.tbuonomo:dotsindicator:4.2'

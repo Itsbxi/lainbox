@@ -16,19 +16,16 @@
                 android:id="@+id/toolbar_layout"
                 layout="@layout/view_toolbar"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:layout_constraintTop_toTopOf="parent" />
+                android:layout_height="wrap_content" />
 
         <com.ferfalk.simplesearchview.SimpleSearchView
                 android:id="@+id/searchView"
-                app:type="card"
-
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="?attr/colorSurfaceContainerLow" />
+                android:background="?attr/colorSurfaceContainerLow"
+                app:type="card" />
 
     </FrameLayout>
-
 
     <com.github.nukc.stateview.StateView
             android:id="@+id/stateView"
@@ -36,11 +33,12 @@
             android:layout_height="match_parent" />
 
     <androidx.recyclerview.widget.RecyclerView
-            android:layoutAnimation="@anim/motion_layout_stagger"
             android:id="@+id/recyclerView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            app:layout_constraintTop_toBottomOf="@id/toolbar" />
-
+            android:clipToPadding="false"
+            android:layoutAnimation="@anim/motion_layout_stagger"
+            android:paddingTop="8dp"
+            android:paddingBottom="20dp" />
 
 </LinearLayout>

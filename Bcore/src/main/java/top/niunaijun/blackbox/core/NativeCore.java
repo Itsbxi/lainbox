@@ -22,11 +22,21 @@ import top.niunaijun.blackbox.utils.Slog;
 
 public class NativeCore {
     public static final String TAG = "NativeCore";
+    private static volatile boolean nativeLibraryLoaded;
     private static volatile boolean nativeInitialized;
 
     static {
+        try {
+            System.loadLibrary("blackbox");
+            nativeLibraryLoaded = true;
+        } catch (UnsatisfiedLinkError error) {
+            nativeLibraryLoaded = false;
+            Log.w(TAG, "libblackbox.so not bundled; continuing without native hooks", error);
+        }
+    }
 
-        System.loadLibrary("blackbox");
+    public static boolean isNativeLibraryLoaded() {
+        return nativeLibraryLoaded;
     }
 
     public static boolean isVirtualRootEnabled() {

@@ -48,6 +48,7 @@ class MainActivity : LoadingActivity() {
     private val fragmentList = mutableListOf<AppsFragment>()
 
     private var currentUser = 0
+    private val userAppCounts = mutableMapOf<Int, Int>()
 
     companion object {
         private const val TAG = "MainActivity"
@@ -71,32 +72,68 @@ class MainActivity : LoadingActivity() {
             }
 
             setContentView(viewBinding.root)
-            // Orion theme gradient + forced-update splash gate.
+            // Safe insets so toolbar and floating pill dock clear system bars.
             try {
-                com.onebitmonochrome.blacksbbox.view.patch.LainUi.apply(this)
-                viewBinding.root.background =
-                    com.onebitmonochrome.blacksbbox.view.patch.LainUi
-                        .screenBackground(this)
-                viewBinding.contentCard.setCardBackgroundColor(
-                    com.onebitmonochrome.blacksbbox.view.patch.LainUi.CARD)
-                viewBinding.contentCard.radius =
-                    com.onebitmonochrome.blacksbbox.view.patch.LainUi.dp(this, 32).toFloat()
-                viewBinding.contentCard.strokeWidth =
-                    com.onebitmonochrome.blacksbbox.view.patch.LainUi.dp(this, 1)
-                viewBinding.contentCard.strokeColor =
-                    com.onebitmonochrome.blacksbbox.view.patch.LainUi.STROKE
-                viewBinding.fab.setTextColor(android.graphics.Color.WHITE)
-                viewBinding.freezeFab.backgroundTintList =
-                    android.content.res.ColorStateList.valueOf(
-                        com.onebitmonochrome.blacksbbox.view.patch.LainUi.CARD_INNER)
-                viewBinding.freezeFab.imageTintList =
-                    android.content.res.ColorStateList.valueOf(
-                        com.onebitmonochrome.blacksbbox.view.patch.LainUi.TEXT)
-                viewBinding.fab.backgroundTintList =
-                    android.content.res.ColorStateList.valueOf(
-                        com.onebitmonochrome.blacksbbox.view.patch.LainUi.BLUE)
-                viewBinding.fab.iconTint =
-                    android.content.res.ColorStateList.valueOf(android.graphics.Color.WHITE)
+                val baseTop = viewBinding.toolbarLayout.root.paddingTop
+                val baseBottom = viewBinding.bottomDock.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
+                val initialBottomMargin = baseBottom?.bottomMargin ?: com.onebitmonochrome.blacksbbox.view.patch.LainUi.dp(this, 16)
+                androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(viewBinding.mainRoot) { _, insets ->
+                    val bars = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    viewBinding.toolbarLayout.root.setPadding(
+                        viewBinding.toolbarLayout.root.paddingLeft,
+                        baseTop + bars.top,
+                        viewBinding.toolbarLayout.root.paddingRight,
+                        viewBinding.toolbarLayout.root.paddingBottom
+                    )
+                    (viewBinding.bottomDock.layoutParams as? androidx.constraintlayout.widget.ConstraintLayout.LayoutParams)?.let { lp ->
+                        lp.bottomMargin = initialBottomMargin + bars.bottom
+                        viewBinding.bottomDock.layoutParams = lp
+                    }
+                    insets
+                }
+            } catch (_: Exception) { }
+            // Orion theme gradient, hero banner, dock, and forced-update splash gate.
+            try {
+                val ui = com.onebitmonochrome.blacksbbox.view.patch.LainUi
+                ui.apply(this)
+                com.onebitmonochrome.blacksbbox.util.LainSounds.init(this)
+                viewBinding.root.background = ui.screenBackground(this)
+                viewBinding.heroCard.background = ui.heroDrawable(this)
+                viewBinding.heroSpaceBadge.background = ui.round(this, ui.LIME, 999)
+                viewBinding.heroSpaceBadge.setTextColor(ui.ON_LIME)
+                viewBinding.heroSpaceBadge.typeface = ui.monoFont(this) ?: viewBinding.heroSpaceBadge.typeface
+                viewBinding.heroSfxBadge.typeface = ui.monoFont(this) ?: viewBinding.heroSfxBadge.typeface
+                viewBinding.heroCount.typeface = ui.font(this)?.let {
+                    android.graphics.Typeface.create(it, android.graphics.Typeface.BOLD)
+                } ?: viewBinding.heroCount.typeface
+                viewBinding.heroSubtitle.typeface = ui.font(this) ?: viewBinding.heroSubtitle.typeface
+                refreshSfxBadge()
+                viewBinding.heroSfxBadge.setOnClickListener {
+                    val sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+                    val enable = !sp.getBoolean("sound_enabled", true)
+                    sp.edit { putBoolean("sound_enabled", enable) }
+                    refreshSfxBadge()
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(
+                        this,
+                        if (enable) "toggle_on" else "toggle_off",
+                        preview = true
+                    )
+                }
+                ui.press(viewBinding.heroSfxBadge)
+
+                viewBinding.contentCard.setCardBackgroundColor(ui.CARD)
+                viewBinding.contentCard.radius = ui.dp(this, 32).toFloat()
+                viewBinding.contentCard.strokeWidth = ui.dp(this, 1)
+                viewBinding.contentCard.strokeColor = ui.STROKE
+
+                viewBinding.fab.backgroundTintList = ColorStateList.valueOf(ui.LIME)
+                viewBinding.fab.setTextColor(ui.ON_LIME)
+                viewBinding.fab.iconTint = ColorStateList.valueOf(ui.ON_LIME)
+                viewBinding.freezeFab.backgroundTintList = ColorStateList.valueOf(ui.CARD_INNER)
+                viewBinding.freezeFab.imageTintList = ColorStateList.valueOf(ui.TEXT)
+                viewBinding.dotsIndicator.setDotIndicatorColor(ui.BLUE)
+                viewBinding.dotsIndicator.setStrokeDotsIndicatorColor(ui.STROKE)
+                initBottomDock()
             } catch (_: Exception) { }
             com.onebitmonochrome.blacksbbox.view.update.UpdateGate.check(this)
             initToolbar(viewBinding.toolbarLayout.toolbar, R.string.app_name)
@@ -128,6 +165,11 @@ class MainActivity : LoadingActivity() {
             initViewPager()
             initFab()
             initFreezeFab()
+            updateHeroStats(currentUser, userAppCounts[currentUser] ?: 0)
+            viewBinding.heroCard.post {
+                com.onebitmonochrome.blacksbbox.view.patch.LainUi.enter(viewBinding.heroCard, 40L)
+                com.onebitmonochrome.blacksbbox.view.patch.LainUi.enter(viewBinding.bottomDock, 110L)
+            }
             viewBinding.fab.popIn(delayMs = 120L)
             viewBinding.freezeFab.popIn(delayMs = 220L)
             viewBinding.contentCard.post {
@@ -173,10 +215,94 @@ class MainActivity : LoadingActivity() {
                 ?.reset()
         } catch (_: Exception) { }
         try {
+            refreshSfxBadge()
             updateFreezeFabState()
         } catch (e: Exception) {
             Log.e(TAG, "Error refreshing freeze FAB state: ${e.message}")
         }
+    }
+
+    private fun refreshSfxBadge() {
+        try {
+            val sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+            val enabled = sp.getBoolean("sound_enabled", true)
+            viewBinding.heroSfxBadge.text = getString(
+                if (enabled) R.string.hero_badge_retro_on else R.string.hero_badge_retro_off
+            )
+            viewBinding.heroSfxBadge.background = com.onebitmonochrome.blacksbbox.view.patch.LainUi.round(
+                this,
+                if (enabled) android.graphics.Color.argb(66, 255, 255, 255)
+                else android.graphics.Color.argb(40, 0, 0, 0),
+                999
+            )
+            viewBinding.heroSfxBadge.alpha = if (enabled) 1f else 0.72f
+        } catch (_: Exception) { }
+    }
+
+    private fun initBottomDock() {
+        val ui = com.onebitmonochrome.blacksbbox.view.patch.LainUi
+        viewBinding.bottomDock.background = ui.glass(this, 999)
+        // Active Apps pill
+        viewBinding.dockApps.background = ui.round(this, ui.BLUE, 999)
+        viewBinding.dockAppsIcon.imageTintList = ColorStateList.valueOf(android.graphics.Color.WHITE)
+        viewBinding.dockAppsLabel.setTextColor(android.graphics.Color.WHITE)
+        val idleColor = ui.MUTED
+        listOf(
+            Triple(viewBinding.dockModules, viewBinding.dockModulesIcon, viewBinding.dockModulesLabel),
+            Triple(viewBinding.dockSpoof, viewBinding.dockSpoofIcon, viewBinding.dockSpoofLabel),
+            Triple(viewBinding.dockPatches, viewBinding.dockPatchesIcon, viewBinding.dockPatchesLabel),
+            Triple(viewBinding.dockSettings, viewBinding.dockSettingsIcon, viewBinding.dockSettingsLabel)
+        ).forEach { (_, icon, label) ->
+            icon.imageTintList = ColorStateList.valueOf(idleColor)
+            label.setTextColor(idleColor)
+            label.typeface = ui.font(this) ?: label.typeface
+        }
+        viewBinding.dockAppsLabel.typeface = ui.font(this)?.let {
+            android.graphics.Typeface.create(it, android.graphics.Typeface.BOLD)
+        } ?: viewBinding.dockAppsLabel.typeface
+
+        ui.press(viewBinding.dockApps)
+        ui.press(viewBinding.dockModules)
+        ui.press(viewBinding.dockSpoof)
+        ui.press(viewBinding.dockPatches)
+        ui.press(viewBinding.dockSettings)
+
+        viewBinding.dockApps.setOnClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "tap")
+            viewBinding.heroCard.animate().scaleX(1.02f).scaleY(1.02f).setDuration(90L)
+                .withEndAction {
+                    viewBinding.heroCard.animate().scaleX(1f).scaleY(1f).setDuration(180L).start()
+                }.start()
+        }
+        viewBinding.dockModules.setOnClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
+            LSPosedModulesActivity.start(this, currentUser)
+        }
+        viewBinding.dockSpoof.setOnClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
+            DeviceSpoofingActivity.start(this, currentUser)
+        }
+        viewBinding.dockPatches.setOnClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
+            com.onebitmonochrome.blacksbbox.view.patch.PatchesManagerActivity.start(this)
+        }
+        viewBinding.dockSettings.setOnClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
+            SettingActivity.start(this)
+        }
+    }
+
+    fun updateHeroStats(userId: Int, appCount: Int) {
+        userAppCounts[userId] = appCount
+        if (userId != currentUser) return
+        try {
+            viewBinding.heroSpaceBadge.text = getString(R.string.hero_space_label, userId)
+            viewBinding.heroCount.text = if (appCount == 1) {
+                getString(R.string.hero_apps_count_one, appCount)
+            } else {
+                getString(R.string.hero_apps_count_many, appCount)
+            }
+        } catch (_: Exception) { }
     }
 
     private fun checkStoragePermission() {
@@ -429,7 +555,10 @@ class MainActivity : LoadingActivity() {
                                 } else {
                                     fragmentList[position].userID
                                 }
+                                com.onebitmonochrome.blacksbbox.util.LainSounds
+                                    .play(this@MainActivity, "tap")
                                 updateUserRemark(currentUser)
+                                updateHeroStats(currentUser, userAppCounts[currentUser] ?: 0)
                                 showFloatButton(true)
                             } catch (e: Exception) {
                                 Log.e(TAG, "Error in onPageSelected: ${e.message}")
@@ -444,8 +573,10 @@ class MainActivity : LoadingActivity() {
 
     private fun initFab() {
         try {
+            com.onebitmonochrome.blacksbbox.view.patch.LainUi.press(viewBinding.fab)
             viewBinding.fab.setOnClickListener {
                 try {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
                     val userId = currentUser
                     val intent = Intent(this, ListActivity::class.java)
                     intent.putExtra("userID", userId)
@@ -462,18 +593,22 @@ class MainActivity : LoadingActivity() {
     private fun initFreezeFab() {
         try {
             updateFreezeFabState()
+            com.onebitmonochrome.blacksbbox.view.patch.LainUi.press(viewBinding.freezeFab)
             viewBinding.freezeFab.setOnClickListener {
                 try {
                     if (AppFreezeManager.isGlobalAutoFreezeEnabled()) {
                         AppFreezeManager.setGlobalAutoFreezeEnabled(false)
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "toggle_off")
                         updateFreezeFabState()
                         toast(R.string.auto_freeze_master_disabled)
                     } else {
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "tap")
                         AlertDialog.Builder(this)
                                 .setTitle(R.string.auto_freeze_toggle_title)
                                 .setMessage(R.string.auto_freeze_toggle_message)
                                 .setPositiveButton(R.string.enable) { _, _ ->
                                     AppFreezeManager.setGlobalAutoFreezeEnabled(true)
+                                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "toggle_on")
                                     updateFreezeFabState()
                                     toast(R.string.auto_freeze_master_enabled)
                                 }
@@ -694,26 +829,37 @@ class MainActivity : LoadingActivity() {
         try {
             when (item.itemId) {
                 R.id.main_setting -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
                     SettingActivity.start(this)
                 }
                 R.id.fake_location -> {
-                    
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
                     val intent = Intent(this, FakeManagerActivity::class.java)
                     intent.putExtra("userID", currentUser)
                     startActivity(intent)
                 }
                 R.id.device_spoofing -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
                     DeviceSpoofingActivity.start(this, currentUser)
                 }
                 R.id.blackbox_gallery -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
                     BlackBoxGalleryActivity.start(this, currentUser)
                 }
-                R.id.file_manager -> { FileManagerActivity.start(this, currentUser) }
-                R.id.patches_manager -> { com.onebitmonochrome.blacksbbox.view.patch.PatchesManagerActivity.start(this) }
+                R.id.file_manager -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
+                    FileManagerActivity.start(this, currentUser)
+                }
+                R.id.patches_manager -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
+                    com.onebitmonochrome.blacksbbox.view.patch.PatchesManagerActivity.start(this)
+                }
                 R.id.toki_features -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
                     TokiActivity.start(this, currentUser)
                 }
                 R.id.modules_lsposed -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
                     LSPosedModulesActivity.start(this, currentUser)
                 }
                 R.id.cloned_vpn_toggle -> {
@@ -721,22 +867,26 @@ class MainActivity : LoadingActivity() {
                     if (!enable) {
                         AppManager.mBlackBoxLoader.invalidUseVpnNetwork(false)
                         item.isChecked = false
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "toggle_off")
                         toast(R.string.cloned_vpn_disabled)
                     } else {
                         val vpnIntent = VpnService.prepare(this)
                         if (vpnIntent == null) {
                             AppManager.mBlackBoxLoader.invalidUseVpnNetwork(true)
                             item.isChecked = true
+                            com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "toggle_on")
                             toast(R.string.cloned_vpn_enabled)
                         } else {
                             // Consent first; result handler turns it off if denied.
                             AppManager.mBlackBoxLoader.invalidUseVpnNetwork(true)
                             item.isChecked = true
+                            com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "toggle_on")
                             vpnPermissionResult.launch(vpnIntent)
                         }
                     }
                 }
                 R.id.superuser_manager -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
                     SuperuserManagerActivity.start(this, currentUser)
                 }
             }

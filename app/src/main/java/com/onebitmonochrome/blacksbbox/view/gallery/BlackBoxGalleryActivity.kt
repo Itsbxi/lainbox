@@ -174,26 +174,28 @@ class BlackBoxGalleryActivity : LoadingActivity() {
         }
     }
 
-    private fun exportOne(e: BlackBoxMediaEntry): Boolean = try {
-        val collection = if (e.isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-            else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
-        val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, e.displayName ?: "lainbox-media")
-            put(MediaStore.MediaColumns.MIME_TYPE, e.mimeType ?: if (e.isVideo) "video/mp4" else "image/jpeg")
-            if (Build.VERSION.SDK_INT >= 29) {
-                put(MediaStore.MediaColumns.RELATIVE_PATH, if (e.isVideo) "Movies/LainBox" else "Pictures/LainBox")
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
+    private fun exportOne(e: BlackBoxMediaEntry): Boolean {
+        return try {
+            val collection = if (e.isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, e.displayName ?: "lainbox-media")
+                put(MediaStore.MediaColumns.MIME_TYPE, e.mimeType ?: if (e.isVideo) "video/mp4" else "image/jpeg")
+                if (Build.VERSION.SDK_INT >= 29) {
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, if (e.isVideo) "Movies/LainBox" else "Pictures/LainBox")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
             }
-        }
-        val uri = contentResolver.insert(collection, values) ?: return false
-        contentResolver.openOutputStream(uri)?.use { out -> File(e.filePath).inputStream().use { it.copyTo(out) } }
-            ?: return false
-        if (Build.VERSION.SDK_INT >= 29) {
-            values.clear(); values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            contentResolver.update(uri, values, null, null)
-        }
-        true
-    } catch (_: Throwable) { false }
+            val uri = contentResolver.insert(collection, values) ?: return false
+            contentResolver.openOutputStream(uri)?.use { out -> File(e.filePath).inputStream().use { it.copyTo(out) } }
+                ?: return false
+            if (Build.VERSION.SDK_INT >= 29) {
+                values.clear(); values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+            }
+            true
+        } catch (_: Throwable) { false }
+    }
 
     private fun deleteSelected() {
         val entries = selectedEntries(); if (entries.isEmpty()) return

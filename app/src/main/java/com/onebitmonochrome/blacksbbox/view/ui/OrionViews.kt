@@ -10,6 +10,7 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.drawable.Drawable
+import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.cos
@@ -38,8 +39,9 @@ class BlobDrawable(
         }
     }
     override fun draw(canvas: Canvas) {
-        ensureAnimator()
         val b = bounds
+        if (b.isEmpty) return
+        ensureAnimator()
         val rect = RectF(b)
         val clip = Path().apply { addRoundRect(rect, radiusPx, radiusPx, Path.Direction.CW) }
         canvas.save()
@@ -96,8 +98,9 @@ class SquircleDrawable(
         }
     }
     override fun draw(canvas: Canvas) {
-        ensureAnimator()
         val b = bounds
+        if (b.isEmpty) return
+        ensureAnimator()
         val cx = b.exactCenterX(); val cy = b.exactCenterY()
         val r = min(b.width(), b.height()) / 2f
         val path = Path()
@@ -120,14 +123,20 @@ class SquircleDrawable(
  * Cute morphing loading shape: circle -> squircle -> flower -> star,
  * rotating and cycling Orion pastel colors.
  */
-class MorphingLoaderView(context: Context) : View(context) {
+class MorphingLoaderView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var phase = 0f
     private var animator: ValueAnimator? = null
     private val colors = intArrayOf(
-        Color.rgb(79, 75, 196), Color.rgb(14, 91, 113),
-        Color.rgb(255, 128, 171), Color.rgb(105, 200, 140),
-        Color.rgb(255, 183, 77))
+        Color.rgb(75, 70, 229),
+        Color.rgb(183, 243, 77),
+        Color.rgb(14, 116, 144),
+        Color.rgb(165, 160, 255),
+        Color.rgb(122, 228, 245))
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -153,6 +162,7 @@ class MorphingLoaderView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
+        if (width <= 0 || height <= 0) return
         val cx = width / 2f; val cy = height / 2f
         val base = min(width, height) / 2f * 0.82f
         val seg = phase.toInt() % 4

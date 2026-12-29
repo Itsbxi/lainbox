@@ -1785,7 +1785,15 @@ public class BlackBoxCore extends ClientConfiguration {
                 Slog.w(TAG, "Reflection.unseal failed: " + t.getMessage());
             }
         } else {
-            if (!NativeCore.disableHiddenApi()) {
+            boolean hiddenApiDisabled = false;
+            if (NativeCore.isNativeLibraryLoaded()) {
+                try {
+                    hiddenApiDisabled = NativeCore.disableHiddenApi();
+                } catch (Throwable t) {
+                    Slog.w(TAG, "NativeCore.disableHiddenApi failed: " + t.getMessage());
+                }
+            }
+            if (!hiddenApiDisabled) {
                 try {
                     Reflection.unseal(context);
                 } catch (Throwable t) {
@@ -1793,10 +1801,12 @@ public class BlackBoxCore extends ClientConfiguration {
                 }
             }
 
-            try {
-                NativeCore.disableResourceLoading();
-            } catch (Exception e) {
-                Slog.w(TAG, "Failed to call native resource disabling: " + e.getMessage());
+            if (NativeCore.isNativeLibraryLoaded()) {
+                try {
+                    NativeCore.disableResourceLoading();
+                } catch (Throwable t) {
+                    Slog.w(TAG, "Failed to call native resource disabling: " + t.getMessage());
+                }
             }
         }
         
@@ -1846,11 +1856,13 @@ public class BlackBoxCore extends ClientConfiguration {
             Slog.d(TAG, "Ensuring proper initialization order...");
             
             
-            try {
-                NativeCore.init(android.os.Build.VERSION.SDK_INT);
-                Slog.d(TAG, "NativeCore initialized successfully");
-            } catch (Exception e) {
-                Slog.w(TAG, "NativeCore initialization failed: " + e.getMessage());
+            if (NativeCore.isNativeLibraryLoaded()) {
+                try {
+                    NativeCore.init(android.os.Build.VERSION.SDK_INT);
+                    Slog.d(TAG, "NativeCore initialized successfully");
+                } catch (Throwable t) {
+                    Slog.w(TAG, "NativeCore initialization failed: " + t.getMessage());
+                }
             }
             
             

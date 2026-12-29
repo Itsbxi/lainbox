@@ -194,10 +194,14 @@ class AppsFragment : Fragment() {
 
             mAdapter.setItemClickListener { _, data, _ ->
                 try {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds
+                        .play(requireContext(), "launch")
                     showLoading()
                     viewModel.launchApk(data.packageName, userID)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error launching app: ${e.message}")
+                    com.onebitmonochrome.blacksbbox.util.LainSounds
+                        .play(requireContext(), "error")
                     hideLoading()
                 }
             }
@@ -410,6 +414,8 @@ class AppsFragment : Fragment() {
                                     .setInterpolator(Motion.emphasized).start()
                             }.start()
                     }
+                    com.onebitmonochrome.blacksbbox.util.LainSounds
+                        .play(requireContext(), "tap")
                     showAppActionsSheet(data)
                 } catch (e: Exception) {
                     Log.e(TAG, "Error in long click: ${e.message}")
@@ -468,11 +474,15 @@ class AppsFragment : Fragment() {
         container.addView(TextView(requireContext()).apply {
             text = data.name ?: data.packageName
             textSize = 20f
+            com.onebitmonochrome.blacksbbox.view.patch.LainUi.font(requireContext())?.let {
+                typeface = android.graphics.Typeface.create(it, android.graphics.Typeface.BOLD)
+            }
             setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface))
         })
         container.addView(TextView(requireContext()).apply {
             text = data.packageName
-            textSize = 13f
+            textSize = 12.5f
+            typeface = com.onebitmonochrome.blacksbbox.view.patch.LainUi.monoFont(requireContext()) ?: typeface
             setPadding(0, dp(2), 0, dp(12))
             setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
         })
@@ -519,28 +529,52 @@ class AppsFragment : Fragment() {
             when (itemId) {
                 R.id.app_remove -> {
                     if (data.isXpModule) {
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "error")
                         toast(R.string.uninstall_module_toast)
                     } else {
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "tap")
                         unInstallApk(data)
                     }
                 }
-                R.id.app_clear -> clearApk(data)
-                R.id.app_stop -> stopApk(data)
-                R.id.app_shortcut -> ShortcutUtil.createShortcut(requireContext(), userID, data)
-                R.id.app_freeze_options -> showFreezeOptions(data)
-                R.id.app_lsposed_modules -> showModuleScopes(data)
+                R.id.app_clear -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "tap")
+                    clearApk(data)
+                }
+                R.id.app_stop -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "tap")
+                    stopApk(data)
+                }
+                R.id.app_shortcut -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "success")
+                    ShortcutUtil.createShortcut(requireContext(), userID, data)
+                }
+                R.id.app_freeze_options -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "tap")
+                    showFreezeOptions(data)
+                }
+                R.id.app_lsposed_modules -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "navigation")
+                    showModuleScopes(data)
+                }
                 R.id.app_shealth_login_fallback -> toggleSamsungHealthLoginFallback(data)
                 R.id.app_virtual_shizuku -> {
                     val enabled = !VirtualRootManager.isShizukuEnabledSafe(userID, data.packageName)
                     VirtualRootManager.setShizukuEnabled(userID, data.packageName, enabled)
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(
+                        requireContext(), if (enabled) "toggle_on" else "toggle_off"
+                    )
                     toast(if (enabled) R.string.app_virtual_shizuku_enabled_hint else R.string.app_virtual_shizuku_disabled_hint)
                 }
                 R.id.app_virtual_root -> {
                     val enabled = !VirtualRootManager.isEnabled(userID, data.packageName)
                     VirtualRootManager.setEnabled(userID, data.packageName, enabled)
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(
+                        requireContext(), if (enabled) "toggle_on" else "toggle_off"
+                    )
                     toast(if (enabled) R.string.app_virtual_root_enable else R.string.app_virtual_root_disable)
                 }
                 R.id.app_patch_files -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "navigation")
                     PatchManagerActivity.start(
                         requireContext(), userID, data.packageName, data.name
                     )
@@ -585,6 +619,7 @@ class AppsFragment : Fragment() {
                     if (it != null) {
                         val firstContent = !gridEntrancePlayed && it.isNotEmpty()
                         mAdapter.setItems(it)
+                        (activity as? MainActivity)?.updateHeroStats(userID, it.size)
                         if (it.isEmpty()) {
                             viewBinding.stateView.showEmpty()
                             viewBinding.stateView.fadeSlideIn()
@@ -607,6 +642,9 @@ class AppsFragment : Fragment() {
                 try {
                     if (!TextUtils.isEmpty(it)) {
                         hideLoading()
+                        val msg = it.lowercase(Locale.ROOT)
+                        val sound = if (msg.contains("fail") || msg.contains("error")) "error" else "success"
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), sound)
                         requireContext().toast(it)
                         viewModel.getInstalledApps(userID)
                         scanUser()
@@ -621,6 +659,7 @@ class AppsFragment : Fragment() {
                     it?.run {
                         hideLoading()
                         if (!it) {
+                            com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "error")
                             toast(R.string.start_fail)
                         }
                     }
@@ -681,6 +720,7 @@ class AppsFragment : Fragment() {
                 message(text = getString(R.string.uninstall_app_hint, info.name))
                 positiveButton(R.string.done) {
                     try {
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "delete")
                         showLoading()
                         viewModel.unInstall(info.packageName, userID)
                     } catch (e: Exception) {
@@ -704,6 +744,7 @@ class AppsFragment : Fragment() {
                 positiveButton(R.string.done) {
                     try {
                         BlackBoxCore.get().stopPackage(info.packageName, userID)
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "toggle_off")
                         toast(getString(R.string.is_stop,info.name))
                     } catch (e: Exception) {
                         Log.e(TAG, "Error stopping app: ${e.message}")
@@ -724,6 +765,7 @@ class AppsFragment : Fragment() {
                 message(text = getString(R.string.app_clear_hint,info.name))
                 positiveButton(R.string.done) {
                     try {
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "delete")
                         showLoading()
                         viewModel.clearApkData(info.packageName, userID)
                     } catch (e: Exception) {

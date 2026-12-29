@@ -132,7 +132,10 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
         root.addView(TextView(this).apply {
             text = "←"; textSize = 24f; setTextColor(LainUi.TEXT)
             setPadding(0, dp(6), dp(20), dp(2)); isClickable = true
-            setOnClickListener { finish() }
+            setOnClickListener {
+                com.onebitmonochrome.blacksbbox.util.LainSounds.play(this@LookFeelActivity, "navigation")
+                finish()
+            }
         })
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -284,9 +287,9 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             orientation = LinearLayout.HORIZONTAL
         }
         val palettes = listOf(
-            Triple("orion", "Lain",
-                intArrayOf(Color.rgb(79, 75, 196), Color.rgb(225, 212, 252),
-                    Color.rgb(76, 122, 52), Color.rgb(225, 212, 252))),
+            Triple("orion", "Orion",
+                intArrayOf(Color.rgb(75, 70, 229), Color.rgb(226, 223, 255),
+                    Color.rgb(183, 243, 77), Color.rgb(226, 223, 255))),
             Triple("ocean", "Ocean",
                 intArrayOf(Color.rgb(14, 116, 144), Color.rgb(207, 239, 248),
                     Color.rgb(178, 80, 95), Color.rgb(207, 239, 248))),
@@ -310,6 +313,8 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                 isClickable = true
                 setOnClickListener {
                     if (!selected) {
+                        com.onebitmonochrome.blacksbbox.util.LainSounds
+                            .play(this@LookFeelActivity, "success")
                         sp.edit().putString("ui_palette", value).apply()
                         recreate()
                     }
@@ -379,6 +384,8 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                 isClickable = true
                 LainUi.press(this)
                 setOnClickListener {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds
+                        .play(this@LookFeelActivity, "tap")
                     sp.edit().putString("perf_mode", v)
                         .putBoolean("disable_animations", v == "lite")
                         .putBoolean("smooth_motion", v != "lite")
@@ -549,7 +556,7 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
                 background = LainUi.round(this@LookFeelActivity,
-                    if (selected) Color.rgb(225, 222, 252) else LainUi.PILL_BG, 28)
+                    if (selected) LainUi.LIME else LainUi.PILL_BG, 28)
                 setPadding(dp(30), dp(20), dp(30), dp(18))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -558,16 +565,20 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                 }
                 isClickable = true
                 setOnClickListener {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds
+                        .play(this@LookFeelActivity, "success")
                     sp.edit().putString("dock_style", v).apply()
                     recreate()
                 }
             }
-            card.addView(text("▦  ▭  ▭  ⟨⟩", 15f, LainUi.MUTED))
-            card.addView(text(label, 15.5f, LainUi.TEXT).apply {
+            val fg = if (selected) LainUi.ON_LIME else LainUi.TEXT
+            val fgSub = if (selected) LainUi.ON_LIME else LainUi.MUTED
+            card.addView(text("▦  ▭  ▭  ⟨⟩", 15f, fgSub))
+            card.addView(text(label, 15.5f, fg, selected).apply {
                 setPadding(0, dp(16), 0, 0)
             })
             card.addView(text(if (selected) "In use" else "Tap to use",
-                12.5f, LainUi.MUTED))
+                12.5f, fgSub))
             LainUi.press(card)
             dockRow.addView(card)
         }

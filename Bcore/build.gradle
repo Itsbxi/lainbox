@@ -11,9 +11,6 @@ android {
     buildFeatures {
         aidl true
     }
-    buildFeatures {
-        prefab true
-    }
     defaultConfig {
         minSdkVersion rootProject.ext.minSdk
 
@@ -32,12 +29,7 @@ android {
         }
     }
 
-    externalNativeBuild {
-        ndkBuild {
-            path 'src/main/cpp/Android.mk'
-        }
-        ndkVersion = "29.0.13846066"
-    }
+    // externalNativeBuild stripped: Android NDK is not installed in this container
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21

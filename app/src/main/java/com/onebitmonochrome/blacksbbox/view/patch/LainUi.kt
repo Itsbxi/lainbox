@@ -96,13 +96,36 @@ object LainUi {
     fun screenBackground(context: Context): GradientDrawable {
         apply(context)
         val colors = when (theme) {
-            "orion_light" -> intArrayOf(rgb(250,248,255), rgb(253,251,255), rgb(250,248,255))
-            "orion_dusk" -> intArrayOf(rgb(43,32,74), rgb(28,24,58), rgb(16,18,38))
-            "orion_oled" -> intArrayOf(rgb(0,0,0), rgb(4,4,10), rgb(0,0,0))
-            "orion_dark" -> intArrayOf(rgb(18,20,38), rgb(11,13,26), rgb(8,10,20))
+            "orion_light" -> intArrayOf(rgb(242, 240, 255), rgb(248, 247, 255), rgb(240, 249, 255))
+            "orion_dusk" -> intArrayOf(rgb(44, 34, 88), rgb(28, 23, 59), rgb(16, 20, 44))
+            "orion_oled" -> intArrayOf(rgb(0, 0, 0), rgb(5, 5, 12), rgb(0, 0, 0))
+            "orion_dark" -> intArrayOf(rgb(22, 18, 48), rgb(14, 13, 34), rgb(9, 11, 24))
             else -> intArrayOf(BG, BG)
         }
         return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
+    }
+
+    /** Expressive hero banner gradient with scalloped acid-lime / indigo blob. */
+    fun heroDrawable(context: Context): android.graphics.drawable.Drawable {
+        apply(context)
+        val base = when (theme) {
+            "orion_oled" -> rgb(24, 22, 54)
+            "orion_dark" -> rgb(48, 44, 132)
+            "orion_dusk" -> rgb(63, 56, 158)
+            else -> BLUE
+        }
+        val blob = when (palette) {
+            "ocean" -> Color.argb(85, 122, 228, 245)
+            "forest" -> Color.argb(90, 183, 243, 77)
+            "sunset" -> Color.argb(88, 255, 198, 102)
+            "rose" -> Color.argb(84, 255, 158, 210)
+            else -> Color.argb(88, 199, 255, 91)
+        }
+        return com.onebitmonochrome.blacksbbox.view.ui.BlobDrawable(
+            base, blob, dp(context, 30).toFloat(),
+            if (theme == "orion_oled") Color.argb(90, 199, 255, 91) else 0,
+            animated = prefBool(context, "smooth_motion", true) && !prefBool(context, "disable_animations", false)
+        )
     }
 
     /** Glass card: translucent gradient + hairline stroke. */
@@ -122,25 +145,34 @@ object LainUi {
         }
     }
 
-    val BG: Int get() = pal(rgb(250,248,255), rgb(18,16,38), rgb(28,24,58), rgb(0,0,0))
-    val CARD: Int get() = pal(rgb(255,255,255), rgb(34,31,64), rgb(52,44,92), rgb(12,12,18))
-    val CARD_INNER: Int get() = pal(rgb(239,237,244), rgb(48,44,84), rgb(70,60,116), rgb(24,24,32))
-    val PILL_BG: Int get() = pal(rgb(239,237,244), rgb(42,38,76), rgb(62,52,104), rgb(20,20,28))
+    val BG: Int get() = pal(rgb(246,245,255), rgb(16,15,36), rgb(28,23,59), rgb(0,0,0))
+    val CARD: Int get() = pal(rgb(255,255,255), rgb(32,29,64), rgb(48,40,92), rgb(14,14,22))
+    val CARD_INNER: Int get() = pal(rgb(238,235,255), rgb(46,41,88), rgb(64,54,116), rgb(24,24,36))
+    val PILL_BG: Int get() = pal(rgb(236,234,248), rgb(40,36,78), rgb(58,48,106), rgb(20,20,30))
     val PILL_SEL: Int get() = BLUE
-    val STROKE: Int get() = pal(rgb(225,220,240), rgb(82,90,140), rgb(128,112,184), rgb(52,52,68))
-    val TEXT: Int get() = pal(rgb(33,29,58), rgb(238,240,255), rgb(244,240,255), rgb(245,245,250))
-    val MUTED: Int get() = pal(rgb(107,103,133), rgb(168,174,208), rgb(196,186,228), rgb(160,160,176))
+    val STROKE: Int get() = pal(rgb(220,215,245), rgb(78,72,138), rgb(125,113,196), rgb(46,46,64))
+    val TEXT: Int get() = pal(rgb(24,22,46), rgb(242,241,255), rgb(245,243,255), rgb(247,247,252))
+    val MUTED: Int get() = pal(rgb(93,88,123), rgb(181,175,218), rgb(203,194,235), rgb(166,166,184))
     val BLUE: Int get() = when (palette) {
         "ocean" -> rgb(14,116,144); "forest" -> rgb(33,96,54)
         "sunset" -> rgb(190,90,30); "rose" -> rgb(178,60,120)
-        else -> rgb(79,75,196) }
-    val ACCENT: Int get() = if (dark) rgb(178,168,255) else BLUE
+        else -> rgb(75,70,229) }
+    val LIME: Int get() = when (palette) {
+        "ocean" -> rgb(122,228,245)
+        "sunset" -> rgb(255,204,102)
+        "rose" -> rgb(255,168,214)
+        else -> if (dark) rgb(199,255,91) else rgb(183,243,77)
+    }
+    val ON_LIME: Int get() = rgb(26, 40, 0)
+    val LIME_SOFT: Int get() = if (dark) Color.argb(46, 199, 255, 91) else Color.rgb(223, 249, 168)
+    val ACCENT: Int get() = if (dark) LIME else BLUE
     val SWITCH_ON: Int get() = BLUE
     /** Exact Orion pastel container/foreground pairs. */
-    val PASTEL_BG = intArrayOf(0xFFD3E4FA.toInt(),0xFFE1D4FC.toInt(),0xFFCFEFF8.toInt(),0xFFFBE4CD.toInt(),0xFFCCF0F4.toInt(),0xFFD7F1DF.toInt(),0xFFF5D8F6.toInt())
-    val PASTEL_FG = intArrayOf(0xFF174578.toInt(),0xFF4D2B7A.toInt(),0xFF0E5B71.toInt(),0xFF784819.toInt(),0xFF0D5B66.toInt(),0xFF216036.toInt(),0xFF7A247D.toInt())
+    val PASTEL_BG = intArrayOf(0xFFE2DFFF.toInt(),0xFFDFF9A8.toInt(),0xFFCFF4FA.toInt(),0xFFFBE4CD.toInt(),0xFFCCF0F4.toInt(),0xFFD7F1DF.toInt(),0xFFF5D8F6.toInt())
+    val PASTEL_FG = intArrayOf(0xFF1E1A6B.toInt(),0xFF243900.toInt(),0xFF083A4A.toInt(),0xFF784819.toInt(),0xFF0D5B66.toInt(),0xFF216036.toInt(),0xFF7A247D.toInt())
     fun pastelFg(seed:Int):Int = if(dark) TEXT else PASTEL_FG[((seed%7)+7)%7]
     fun font(context:Context):Typeface? = try{ androidx.core.content.res.ResourcesCompat.getFont(context, com.onebitmonochrome.blacksbbox.R.font.space_grotesk) }catch(_:Throwable){null}
+    fun monoFont(context:Context):Typeface? = try{ androidx.core.content.res.ResourcesCompat.getFont(context, com.onebitmonochrome.blacksbbox.R.font.jetbrains_mono) }catch(_:Throwable){null}
     /** Spring interpolator, damping ~0.72. */
     val spring = android.view.animation.Interpolator { x ->
         val d=0.72; val w=2*Math.PI*1.4

@@ -303,4 +303,16 @@
     <string name="tor_testing">Testing Tor… (bootstrap can take a minute)</string>
     <string name="tor_test_ok">Tor works. Exit IP seen by servers: %1$s</string>
     <string name="tor_test_failed">Tor test failed: %1$s</string>
+    <string name="hero_badge_retro_on">RETRO SFX</string>
+    <string name="hero_badge_retro_off">SFX MUTED</string>
+    <string name="hero_space_label">SPACE %1$d</string>
+    <string name="hero_apps_count_one">%1$d app</string>
+    <string name="hero_apps_count_many">%1$d apps</string>
+    <string name="hero_tagline">Virtual workspace · Tap to launch</string>
+    <string name="dock_apps">Apps</string>
+    <string name="dock_modules">Modules</string>
+    <string name="dock_spoof">Spoof</string>
+    <string name="dock_patches">Patches</string>
+    <string name="dock_settings">Settings</string>
+    <string name="empty_hint_pill">Tap + Clone app below</string>
 </resources>

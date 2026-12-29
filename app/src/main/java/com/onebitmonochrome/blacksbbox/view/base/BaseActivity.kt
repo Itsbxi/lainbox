@@ -62,7 +62,11 @@ open class BaseActivity : AppCompatActivity() {
         window.decorView.scaleX = 1f
         window.decorView.scaleY = 1f
         LainUi.apply(this)
-        window.setBackgroundDrawable(ColorDrawable(LainUi.BG))
+        if (LainUi.orion) {
+            window.setBackgroundDrawable(LainUi.screenBackground(this))
+        } else {
+            window.setBackgroundDrawable(ColorDrawable(LainUi.BG))
+        }
     }
 
     override fun setContentView(view: android.view.View) {
@@ -110,6 +114,7 @@ open class BaseActivity : AppCompatActivity() {
             supportActionBar?.let {
                 it.setDisplayHomeAsUpEnabled(true)
                 toolbar.setNavigationOnClickListener {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
                     if (onBack != null) {
                         onBack()
                     }

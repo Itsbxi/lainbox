@@ -60,8 +60,15 @@ class AppsAdapter : RVHolderFactory() {
 
         override fun setContent(item: AppInfo, isSelected: Boolean, payload: Any?) {
             try {
-                
                 setIconSafely(item.icon, item.packageName)
+
+                val seed = (item.packageName ?: item.name ?: "").hashCode()
+                val bg = com.onebitmonochrome.blacksbbox.view.patch.LainUi
+                    .badge(itemView.context, seed, animated = false)
+                binding.iconBg.background = bg
+                com.onebitmonochrome.blacksbbox.view.patch.LainUi.font(itemView.context)?.let { tf ->
+                    binding.name.typeface = android.graphics.Typeface.create(tf, android.graphics.Typeface.BOLD)
+                }
 
                 // Assigning text/visibility unconditionally forces a
                 // relayout pass even when a recycled holder already
@@ -89,7 +96,6 @@ class AppsAdapter : RVHolderFactory() {
                     itemView.alpha = 1f
                     itemView.translationY = 0f
                 }
-                
             } catch (e: Exception) {
                 Log.e(TAG, "Error setting content for ${item.packageName}: ${e.message}")
                 setSafeDefaults()

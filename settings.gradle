@@ -1,6 +1,5 @@
 pluginManagement {
     repositories {
-        maven { url "https://www.jitpack.io" }
         google {
             content {
                 includeGroupByRegex("com\\.android.*")
@@ -10,31 +9,20 @@ pluginManagement {
         }
         mavenCentral()
         gradlePluginPortal()
-        maven { url 'https://maven.aliyun.com/repository/releases' }
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/central' }
-        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
     }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven { url "https://www.jitpack.io" }
         google()
         mavenCentral()
-        maven { url 'https://maven.aliyun.com/repository/releases' }
-        maven { url 'https://maven.aliyun.com/repository/google' }
-        maven { url 'https://maven.aliyun.com/repository/central' }
-        maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
-        maven { url 'https://maven.aliyun.com/repository/public' }
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
-rootProject.name = "NewBlackbox"
-
-include ':app'
-include ':blackbox-gallery-stub'
+rootProject.name = "LainBox Virtual"
+include(":app")
+include(":Bcore")
 include(":black-reflection")
 include(":compiler")
-include ':Bcore'
+include(":blackbox-gallery-stub")
