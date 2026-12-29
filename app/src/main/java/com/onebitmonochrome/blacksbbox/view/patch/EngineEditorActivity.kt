@@ -23,7 +23,10 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButton
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -35,16 +38,7 @@ import top.niunaijun.blackbox.core.patch.PatchEngineUpdater
 import top.niunaijun.blackbox.core.patch.PatchStore
 
 /**
- * In-app code editor for the patch engine.
- *
- * Targets: the engine script (engine-script.txt, JS-like rules
- * that drive overlay steps, runtime hooks, universal patches and
- * engine config) and each imported patch.txt for this app.
- * Save/Apply writes the file; the engine reads it fresh on the
- * next overlay build / guest launch. Validate runs the real
- * engine parser. Reset restores the bundled script template
- * (or, for the engine, also drops any downloaded engine dex).
- * Export/import via the system file picker.
+ * In-app code editor for the patch engine, inside Orion Hero + 32dp Rounded Sheet.
  */
 class EngineEditorActivity : BaseActivity() {
 
@@ -60,6 +54,7 @@ class EngineEditorActivity : BaseActivity() {
     private var highlighting = false
     private var pendingStatus: String? = null
     private var loadGeneration = 0
+    private var suppressSpinnerSfx = false
 
     private val exportFile = registerForActivityResult(
         ActivityResultContracts.CreateDocument("text/plain")
@@ -73,8 +68,10 @@ class EngineEditorActivity : BaseActivity() {
                         out.write(text.toByteArray(Charsets.UTF_8))
                     } ?: throw IllegalStateException("cannot open file")
                 }
+                LainSounds.play(this@EngineEditorActivity, "success")
                 toast("Exported")
             } catch (t: Exception) {
+                LainSounds.play(this@EngineEditorActivity, "error")
                 toast("Export failed: ${t.message}")
             }
         }
@@ -87,8 +84,6 @@ class EngineEditorActivity : BaseActivity() {
         lifecycleScope.launch {
             try {
                 val name = queryDisplayName(uri) ?: "patch.txt"
-                // Read bytes first: a zip / APK Editor pack must
-                // never be decoded as text into the editor.
                 val bytes = withContext(Dispatchers.IO) {
                     contentResolver.openInputStream(uri)?.use { input ->
                         readCapped(input, 20L * 1024 * 1024)
@@ -99,18 +94,14 @@ class EngineEditorActivity : BaseActivity() {
                 }
                 if (!extracted.fromZipPack) {
                     setEditorText(extracted.text)
-                    status.text = "Imported $name — Validate, " +
-                        "then Save / Apply"
+                    status.text = "Imported $name — Validate, then Save / Apply"
+                    LainSounds.play(this@EngineEditorActivity, "success")
                     return@launch
                 }
-                // Zip pack: import it properly so its extra files
-                // (smali, assets, ...) are kept, then edit the
-                // extracted patch.txt as that patch's target.
                 val filesLine = if (extracted.packFiles.isEmpty()) {
                     "no extra files"
                 } else {
-                    "pack files: " +
-                        extracted.packFiles.joinToString(", ")
+                    "pack files: " + extracted.packFiles.joinToString(", ")
                 }
                 try {
                     val info = withContext(Dispatchers.IO) {
@@ -122,6 +113,7 @@ class EngineEditorActivity : BaseActivity() {
                     pendingStatus = "Imported zip pack ${info.name}: " +
                         "patch.txt extracted, $filesLine. " +
                         "Validate, then Save / Apply"
+                    LainSounds.play(this@EngineEditorActivity, "success")
                     loadTargets(info.id)
                 } catch (t: Exception) {
                     setEditorText(extracted.text)
@@ -129,9 +121,11 @@ class EngineEditorActivity : BaseActivity() {
                         "($filesLine) but pack not imported: " +
                         "${t.message}. Showing patch.txt only — " +
                         "do not Save over the engine script."
+                    LainSounds.play(this@EngineEditorActivity, "error")
                 }
             } catch (t: Exception) {
                 status.text = "✗ import rejected: ${t.message}"
+                LainSounds.play(this@EngineEditorActivity, "error")
                 toast("Import failed: ${t.message}")
             }
         }
@@ -176,38 +170,46 @@ class EngineEditorActivity : BaseActivity() {
         val appName = intent.getStringExtra(EXTRA_APP_NAME) ?: packageName
         title = "Engine Editor — $appName"
 
-        window.statusBarColor = LainUi.BG
-        window.navigationBarColor = LainUi.BG
-        val root = LinearLayout(this).apply {
+        val sheetContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = LainUi.screenBackground(this@EngineEditorActivity)
-            setPadding(dp(16), dp(8), dp(16), dp(16))
+            setPadding(dp(16), dp(14), dp(16), dp(16))
         }
-        root.addView(LainUi.topBar(this, "Engine Editor", { finish() }))
-        root.addView(LainUi.headerCard(this, "Engine Editor",
-            "Edit engine script and patch.txt — Validate, then Save / Apply."))
 
-        targetSpinner = Spinner(this)
-        root.addView(targetSpinner)
+        targetSpinner = Spinner(this).apply {
+            background = LainUi.round(this@EngineEditorActivity, LainUi.PILL_BG, 18)
+            minimumHeight = dp(48)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            OrionChrome.wireSoundOnly(this, "tap")
+        }
+        sheetContent.addView(targetSpinner)
 
         status = TextView(this).apply {
-            textSize = 13f
-            setTextColor(LainUi.MUTED)
-            setPadding(0, dp(8), 0, dp(8))
+            textSize = 12.5f
+            typeface = LainUi.monoFont(context) ?: Typeface.MONOSPACE
+            setTextColor(LainUi.TEXT)
+            background = OrionChrome.orionCardDrawable(context, OrionChrome.CardRole.INDIGO_SOFT, 16)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(10)
+                bottomMargin = dp(10)
+            }
         }
-        root.addView(status)
+        sheetContent.addView(status)
 
         editor = EditText(this).apply {
-            background = LainUi.round(this@EngineEditorActivity, LainUi.CARD, 16)
+            background = OrionChrome.orionCardDrawable(context, OrionChrome.CardRole.SURFACE, 20)
             setTextColor(LainUi.TEXT)
             setHintTextColor(LainUi.MUTED)
             setPadding(dp(16), dp(16), dp(16), dp(16))
-            typeface = Typeface.MONOSPACE
+            typeface = LainUi.monoFont(context) ?: Typeface.MONOSPACE
             textSize = 13f
             gravity = Gravity.TOP or Gravity.START
             setHorizontallyScrolling(true)
             isSingleLine = false
-            minLines = 18
+            minLines = 16
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -227,7 +229,7 @@ class EngineEditorActivity : BaseActivity() {
             }
         })
         val scroll = ScrollView(this).apply { addView(editor) }
-        root.addView(
+        sheetContent.addView(
             scroll,
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
@@ -237,75 +239,103 @@ class EngineEditorActivity : BaseActivity() {
         fun buttonRow(vararg buttons: Button) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8) }
             }
-            for (button in buttons) {
+            buttons.forEachIndexed { idx, button ->
                 row.addView(
                     button,
                     LinearLayout.LayoutParams(
                         0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-                    )
+                    ).apply {
+                        if (idx < buttons.lastIndex) marginEnd = dp(6)
+                    }
                 )
             }
-            root.addView(row)
+            sheetContent.addView(row)
         }
 
-        buttonRow(
-            Button(this).apply {
-                text = "Validate"
-                setOnClickListener { validate() }
-            },
-            Button(this).apply {
-                text = "Save / Apply"
-                setOnClickListener { save() }
-            },
-            Button(this).apply {
-                text = "Reset"
-                setOnClickListener { reset() }
+        val validateBtn = MaterialButton(this).apply {
+            text = "Validate"
+            setOnClickListener {
+                LainSounds.play(this@EngineEditorActivity, "tap")
+                validate()
             }
-        )
-        buttonRow(
-            Button(this).apply {
-                text = "Engine source info"
-                setOnClickListener {
-                    status.text = "Engine v" +
-                        PatchEngineUpdater.engine(
-                            this@EngineEditorActivity
-                        ).version() + " · " +
-                        PatchEngineUpdater.describe(
-                            this@EngineEditorActivity
-                        ) + "\nEditable here: engine script " +
-                        "(config, needs control, custom universal " +
-                        "definitions, per-app rules) + every " +
-                        "patch.txt. Save/Apply hot-applies on next " +
-                        "build/launch.\nJava engine source lives in " +
-                        "the repo (Bcore/.../core/patch) and ships " +
-                        "as the hot-updatable engine dex; it cannot " +
-                        "compile on-device, so code-level changes " +
-                        "go through Check for engine update."
-                }
-            }
-        )
-        buttonRow(
-            Button(this).apply {
-                text = "Export"
-                setOnClickListener {
-                    val name = targets.getOrNull(currentTarget)
-                        ?.second?.name ?: "engine-script.txt"
-                    exportFile.launch(name)
-                }
-            },
-            Button(this).apply {
-                text = "Import"
-                setOnClickListener {
-                    importFile.launch(arrayOf("text/plain", "*/*"))
-                }
-            }
-        )
+        }.also { OrionChrome.stylePillButton(it, primaryIndigo = true) }
 
-        LainUi.styleTree(this, root)
-        // Editor keeps its card bg (styleTree outlines EditTexts).
-        editor.background = LainUi.round(this, LainUi.CARD, 16)
-        setContentView(root)
+        val saveBtn = MaterialButton(this).apply {
+            text = "Save / Apply"
+            setOnClickListener {
+                LainSounds.play(this@EngineEditorActivity, "tap")
+                save()
+            }
+        }.also { OrionChrome.stylePillButton(it, primaryLime = true) }
+
+        val resetBtn = MaterialButton(this).apply {
+            text = "Reset"
+            setOnClickListener {
+                LainSounds.play(this@EngineEditorActivity, "delete")
+                reset()
+            }
+        }.also { OrionChrome.stylePillButton(it, danger = true) }
+
+        buttonRow(validateBtn, saveBtn, resetBtn)
+
+        val infoBtn = MaterialButton(this).apply {
+            text = "Engine source info"
+            setOnClickListener {
+                LainSounds.play(this@EngineEditorActivity, "tap")
+                status.text = "Engine v" +
+                    PatchEngineUpdater.engine(
+                        this@EngineEditorActivity
+                    ).version() + " · " +
+                    PatchEngineUpdater.describe(
+                        this@EngineEditorActivity
+                    ) + "\nEditable here: engine script " +
+                    "(config, needs control, custom universal " +
+                    "definitions, per-app rules) + every " +
+                    "patch.txt. Save/Apply hot-applies on next " +
+                    "build/launch.\nJava engine source lives in " +
+                    "the repo (Bcore/.../core/patch) and ships " +
+                    "as the hot-updatable engine dex; it cannot " +
+                    "compile on-device, so code-level changes " +
+                    "go through Check for engine update."
+            }
+        }.also { OrionChrome.stylePillButton(it) }
+        buttonRow(infoBtn)
+
+        val exportBtn = MaterialButton(this).apply {
+            text = "Export"
+            setOnClickListener {
+                LainSounds.play(this@EngineEditorActivity, "tap")
+                val name = targets.getOrNull(currentTarget)
+                    ?.second?.name ?: "engine-script.txt"
+                exportFile.launch(name)
+            }
+        }.also { OrionChrome.stylePillButton(it) }
+
+        val importBtn = MaterialButton(this).apply {
+            text = "Import"
+            setOnClickListener {
+                LainSounds.play(this@EngineEditorActivity, "tap")
+                importFile.launch(arrayOf("text/plain", "*/*"))
+            }
+        }.also { OrionChrome.stylePillButton(it) }
+
+        buttonRow(exportBtn, importBtn)
+
+        setContentView(
+            OrionChrome.wrapProgrammaticScreen(
+                activity = this,
+                title = "Engine Editor",
+                badgeText = "SCRIPT ENGINE",
+                heroTitle = "Engine Editor",
+                heroSubtitle = "$appName · Edit script or patch.txt",
+                content = sheetContent
+            )
+        )
         loadTargets()
     }
 
@@ -330,6 +360,7 @@ class EngineEditorActivity : BaseActivity() {
                 list
             }
             targets = loaded
+            suppressSpinnerSfx = true
             targetSpinner.adapter = ArrayAdapter(
                 this@EngineEditorActivity,
                 android.R.layout.simple_spinner_dropdown_item,
@@ -344,6 +375,9 @@ class EngineEditorActivity : BaseActivity() {
                         position: Int,
                         id: Long
                     ) {
+                        if (!suppressSpinnerSfx) {
+                            LainSounds.play(this@EngineEditorActivity, "tap")
+                        }
                         if (position != currentTarget ||
                             editor.text.isEmpty()
                         ) {
@@ -368,6 +402,7 @@ class EngineEditorActivity : BaseActivity() {
             if (selectIndex != 0) {
                 targetSpinner.setSelection(selectIndex)
             }
+            targetSpinner.post { suppressSpinnerSfx = false }
             loadCurrent()
         }
     }
@@ -381,8 +416,6 @@ class EngineEditorActivity : BaseActivity() {
                 if (target.second.isFile) {
                     try {
                         if (!target.third) {
-                            // Auto-repair a corrupted binary
-                            // patch.txt before showing it.
                             val info = PatchStore.PatchInfo()
                             info.dir = target.second.parentFile
                             PatchStore.loadPatch(info)
@@ -391,8 +424,6 @@ class EngineEditorActivity : BaseActivity() {
                             target.second.readBytes(), target.first
                         )
                     } catch (t: Exception) {
-                        // A binary file saved by an older build
-                        // must not come back as editor garbage.
                         loadError = t.message
                         if (target.third) {
                             PatchEngineUpdater
@@ -414,11 +445,13 @@ class EngineEditorActivity : BaseActivity() {
             val pending = pendingStatus
             pendingStatus = null
             status.text = when {
-                loadError != null ->
+                loadError != null -> {
+                    LainSounds.play(this@EngineEditorActivity, "error")
                     "✗ saved ${target.first} rejected: $loadError. " +
                         "Showing " +
                         (if (target.third) "bundled template" else "empty") +
                         " — Save / Apply or Reset to replace it."
+                }
                 pending != null -> pending
                 else -> PatchEngineUpdater.describe(
                     this@EngineEditorActivity
@@ -434,7 +467,6 @@ class EngineEditorActivity : BaseActivity() {
         editor.text?.let { highlight(it) }
     }
 
-    /** Real-parser validation lines for either target kind. */
     private fun validationLines(
         target: Triple<String, File, Boolean>, text: String
     ): List<String> {
@@ -470,6 +502,10 @@ class EngineEditorActivity : BaseActivity() {
             val lines = withContext(Dispatchers.IO) {
                 validationLines(target, text)
             }
+            LainSounds.play(
+                this@EngineEditorActivity,
+                if (lines.none { it.startsWith("✗") }) "success" else "error"
+            )
             status.text = lines.joinToString("\n")
         }
     }
@@ -493,8 +529,14 @@ class EngineEditorActivity : BaseActivity() {
                     )
                 }
                 status.text = lines.joinToString("\n")
-                if (lines.none { it.startsWith("✗") }) toast("Saved")
+                if (lines.none { it.startsWith("✗") }) {
+                    LainSounds.play(this@EngineEditorActivity, "success")
+                    toast("Saved")
+                } else {
+                    LainSounds.play(this@EngineEditorActivity, "error")
+                }
             } catch (t: Exception) {
+                LainSounds.play(this@EngineEditorActivity, "error")
                 status.text = "✗ save failed: ${t.message}"
             }
         }
@@ -505,7 +547,6 @@ class EngineEditorActivity : BaseActivity() {
         lifecycleScope.launch {
             if (target.third) {
                 val template = withContext(Dispatchers.IO) {
-                    // Back to bundled engine + bundled script.
                     PatchEngineUpdater.resetToBundled(
                         this@EngineEditorActivity
                     )
@@ -523,7 +564,6 @@ class EngineEditorActivity : BaseActivity() {
         }
     }
 
-    /** Cheap syntax highlighting: comments, strings, keywords. */
     private fun highlight(text: Editable) {
         highlighting = true
         try {
@@ -549,21 +589,20 @@ class EngineEditorActivity : BaseActivity() {
                         "freeze|setArg|enableUniversal|" +
                         "disableUniversal|log|true|false)\\b"
                 ),
-                Color.rgb(0x7C, 0x4D, 0xFF)
+                Color.rgb(0x4B, 0x46, 0xE5)
             )
             paint(
                 Regex("\\[[A-Z_]+\\]|\\b(TARGET|MATCH|REPLACE|REGEX|" +
                     "NAME|SOURCE)\\b"),
-                Color.rgb(0x7C, 0x4D, 0xFF)
+                Color.rgb(0x6D, 0x5E, 0xFF)
             )
             paint(Regex("\"([^\"\\\\]|\\\\.)*\""),
-                Color.rgb(0x2E, 0x7D, 0x32))
+                Color.rgb(0x4F, 0x8F, 0x00))
             paint(Regex("\\b\\d+(\\.\\d+)?\\b"),
                 Color.rgb(0xE6, 0x51, 0x00))
             paint(Regex("//[^\\n]*|#[^\\n]*"),
                 Color.rgb(0x75, 0x75, 0x75))
         } catch (t: Exception) {
-            // Highlighting must never break editing.
         } finally {
             highlighting = false
         }

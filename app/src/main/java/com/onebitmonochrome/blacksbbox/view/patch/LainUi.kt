@@ -31,12 +31,36 @@ object LainUi {
     /** material | orion_light | orion_dusk | orion_dark | orion_oled */
     var theme: String = "orion_light"
         private set
-    /** orion | ocean | forest | sunset | rose */
+    /** orion | ocean | forest | sunset | rose | crimson | violet | cyber | amber | mono */
     var palette: String = "orion"
         private set
     val isDark: Boolean get() = dark
     val orion: Boolean get() = theme.startsWith("orion")
     private var stagger = 0
+
+    fun paletteLabel(key: String = palette): String = when (key) {
+        "ocean" -> "Ocean"
+        "forest" -> "Forest"
+        "sunset" -> "Sunset"
+        "rose" -> "Rose"
+        "crimson" -> "Crimson"
+        "violet" -> "Violet"
+        "cyber" -> "Cyber"
+        "amber" -> "Amber"
+        "mono" -> "Mono"
+        else -> "Orion"
+    }
+
+    fun themeLabel(key: String = theme): String = when (key) {
+        "orion_light" -> "Lain Light"
+        "orion_dusk" -> "Lain Dusk"
+        "orion_dark" -> "Lain Dark"
+        "orion_oled" -> "Lain OLED"
+        else -> "Material You"
+    }
+
+    private fun blend(c1: Int, c2: Int, ratio: Float): Int =
+        androidx.core.graphics.ColorUtils.blendARGB(c1, c2, ratio.coerceIn(0f, 1f))
 
     fun apply(context: Context) {
         dark = (context.resources.configuration.uiMode and
@@ -71,6 +95,11 @@ object LainUi {
             "forest" -> id("ThemeOverlay_Lain_PaletteForest")
             "sunset" -> id("ThemeOverlay_Lain_PaletteSunset")
             "rose" -> id("ThemeOverlay_Lain_PaletteRose")
+            "crimson" -> id("ThemeOverlay_Lain_PaletteCrimson")
+            "violet" -> id("ThemeOverlay_Lain_PaletteViolet")
+            "cyber" -> id("ThemeOverlay_Lain_PaletteCyber")
+            "amber" -> id("ThemeOverlay_Lain_PaletteAmber")
+            "mono" -> id("ThemeOverlay_Lain_PaletteMono")
             else -> 0
         }
         return intArrayOf(base, pal).filter { it != 0 }.toIntArray()
@@ -81,7 +110,7 @@ object LainUi {
     fun contrastOn(bg: Int): Int {
         val lum = (0.299 * Color.red(bg) + 0.587 * Color.green(bg) +
             0.114 * Color.blue(bg)) / 255.0
-        return if (lum > 0.55) Color.rgb(33, 29, 58) else Color.WHITE
+        return if (lum > 0.55) Color.rgb(24, 22, 46) else Color.WHITE
     }
     val onBg: Int get() = contrastOn(BG)
 
@@ -92,38 +121,48 @@ object LainUi {
     }
     private fun rgb(r: Int, g: Int, b: Int) = Color.rgb(r, g, b)
 
-    /** Orion-style vertical gradient background for a whole screen. */
+    /** Orion-style vertical gradient background tinted subtly by the active palette. */
     fun screenBackground(context: Context): GradientDrawable {
         apply(context)
         val colors = when (theme) {
-            "orion_light" -> intArrayOf(rgb(242, 240, 255), rgb(248, 247, 255), rgb(240, 249, 255))
-            "orion_dusk" -> intArrayOf(rgb(44, 34, 88), rgb(28, 23, 59), rgb(16, 20, 44))
-            "orion_oled" -> intArrayOf(rgb(0, 0, 0), rgb(5, 5, 12), rgb(0, 0, 0))
-            "orion_dark" -> intArrayOf(rgb(22, 18, 48), rgb(14, 13, 34), rgb(9, 11, 24))
+            "orion_light" -> intArrayOf(
+                blend(rgb(245, 244, 252), BLUE, 0.08f),
+                blend(rgb(250, 249, 255), BLUE, 0.04f),
+                blend(rgb(245, 250, 255), LIME, 0.10f)
+            )
+            "orion_dusk" -> intArrayOf(
+                blend(rgb(36, 32, 62), BLUE, 0.22f),
+                blend(rgb(24, 22, 48), BLUE, 0.14f),
+                blend(rgb(16, 18, 36), LIME, 0.08f)
+            )
+            "orion_oled" -> intArrayOf(rgb(0, 0, 0), blend(rgb(6, 6, 12), BLUE, 0.06f), rgb(0, 0, 0))
+            "orion_dark" -> intArrayOf(
+                blend(rgb(18, 18, 34), BLUE, 0.16f),
+                blend(rgb(13, 13, 28), BLUE, 0.10f),
+                blend(rgb(10, 12, 22), LIME, 0.05f)
+            )
             else -> intArrayOf(BG, BG)
         }
         return GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, colors)
     }
 
-    /** Expressive hero banner gradient with scalloped acid-lime / indigo blob. */
+    /** Expressive hero banner gradient with scalloped palette highlight blob. */
     fun heroDrawable(context: Context): android.graphics.drawable.Drawable {
         apply(context)
         val base = when (theme) {
-            "orion_oled" -> rgb(24, 22, 54)
-            "orion_dark" -> rgb(48, 44, 132)
-            "orion_dusk" -> rgb(63, 56, 158)
+            "orion_oled" -> blend(Color.BLACK, BLUE, 0.26f)
+            "orion_dark" -> blend(rgb(14, 14, 26), BLUE, 0.62f)
+            "orion_dusk" -> blend(rgb(24, 20, 48), BLUE, 0.78f)
             else -> BLUE
         }
-        val blob = when (palette) {
-            "ocean" -> Color.argb(85, 122, 228, 245)
-            "forest" -> Color.argb(90, 183, 243, 77)
-            "sunset" -> Color.argb(88, 255, 198, 102)
-            "rose" -> Color.argb(84, 255, 158, 210)
-            else -> Color.argb(88, 199, 255, 91)
+        val blob = Color.argb(88, Color.red(LIME), Color.green(LIME), Color.blue(LIME))
+        val stroke = if (theme == "orion_oled") {
+            Color.argb(96, Color.red(LIME), Color.green(LIME), Color.blue(LIME))
+        } else {
+            0
         }
         return com.onebitmonochrome.blacksbbox.view.ui.BlobDrawable(
-            base, blob, dp(context, 30).toFloat(),
-            if (theme == "orion_oled") Color.argb(90, 199, 255, 91) else 0,
+            base, blob, dp(context, 30).toFloat(), stroke,
             animated = prefBool(context, "smooth_motion", true) && !prefBool(context, "disable_animations", false)
         )
     }
@@ -132,10 +171,27 @@ object LainUi {
     fun glass(context: Context, radiusDp: Int = 28): GradientDrawable {
         apply(context)
         val colors = when (theme) {
-            "orion_light" -> intArrayOf(Color.argb(235,255,255,255), Color.argb(215,240,244,255))
-            "orion_dusk" -> intArrayOf(Color.argb(225,72,58,118), Color.argb(215,44,38,82))
-            "orion_oled" -> intArrayOf(Color.argb(255,14,14,20), Color.argb(255,8,8,14))
-            "orion_dark" -> intArrayOf(Color.argb(232,34,38,64), Color.argb(225,22,25,46))
+            "orion_light" -> intArrayOf(
+                Color.argb(238, 255, 255, 255),
+                Color.argb(222, Color.red(CARD_INNER), Color.green(CARD_INNER), Color.blue(CARD_INNER))
+            )
+            "orion_dusk" -> {
+                val c1 = blend(rgb(64, 56, 98), BLUE, 0.22f)
+                val c2 = blend(rgb(40, 36, 72), BLUE, 0.16f)
+                intArrayOf(
+                    Color.argb(228, Color.red(c1), Color.green(c1), Color.blue(c1)),
+                    Color.argb(218, Color.red(c2), Color.green(c2), Color.blue(c2))
+                )
+            }
+            "orion_oled" -> intArrayOf(Color.argb(255, 14, 14, 20), Color.argb(255, 8, 8, 14))
+            "orion_dark" -> {
+                val c1 = blend(rgb(30, 32, 54), BLUE, 0.16f)
+                val c2 = blend(rgb(20, 22, 40), BLUE, 0.12f)
+                intArrayOf(
+                    Color.argb(235, Color.red(c1), Color.green(c1), Color.blue(c1)),
+                    Color.argb(225, Color.red(c2), Color.green(c2), Color.blue(c2))
+                )
+            }
             else -> intArrayOf(CARD, CARD)
         }
         return GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
@@ -145,32 +201,89 @@ object LainUi {
         }
     }
 
-    val BG: Int get() = pal(rgb(246,245,255), rgb(16,15,36), rgb(28,23,59), rgb(0,0,0))
-    val CARD: Int get() = pal(rgb(255,255,255), rgb(32,29,64), rgb(48,40,92), rgb(14,14,22))
-    val CARD_INNER: Int get() = pal(rgb(238,235,255), rgb(46,41,88), rgb(64,54,116), rgb(24,24,36))
-    val PILL_BG: Int get() = pal(rgb(236,234,248), rgb(40,36,78), rgb(58,48,106), rgb(20,20,30))
+    val BG: Int get() = pal(
+        blend(rgb(247, 247, 252), BLUE, 0.05f),
+        blend(rgb(16, 16, 28), BLUE, 0.10f),
+        blend(rgb(28, 25, 50), BLUE, 0.16f),
+        rgb(0, 0, 0)
+    )
+    val CARD: Int get() = pal(
+        rgb(255, 255, 255),
+        blend(rgb(28, 28, 48), BLUE, 0.12f),
+        blend(rgb(44, 40, 74), BLUE, 0.18f),
+        rgb(14, 14, 20)
+    )
+    val CARD_INNER: Int get() = pal(
+        blend(rgb(242, 242, 248), BLUE, 0.11f),
+        blend(rgb(40, 40, 68), BLUE, 0.18f),
+        blend(rgb(58, 52, 96), BLUE, 0.22f),
+        blend(rgb(22, 22, 32), BLUE, 0.10f)
+    )
+    val PILL_BG: Int get() = pal(
+        blend(rgb(240, 240, 246), BLUE, 0.09f),
+        blend(rgb(36, 36, 62), BLUE, 0.15f),
+        blend(rgb(54, 48, 88), BLUE, 0.20f),
+        rgb(20, 20, 30)
+    )
     val PILL_SEL: Int get() = BLUE
-    val STROKE: Int get() = pal(rgb(220,215,245), rgb(78,72,138), rgb(125,113,196), rgb(46,46,64))
+    val STROKE: Int get() = pal(
+        blend(rgb(222, 222, 234), BLUE, 0.14f),
+        blend(rgb(72, 72, 112), BLUE, 0.24f),
+        blend(rgb(112, 104, 160), BLUE, 0.28f),
+        blend(rgb(44, 44, 58), BLUE, 0.16f)
+    )
     val TEXT: Int get() = pal(rgb(24,22,46), rgb(242,241,255), rgb(245,243,255), rgb(247,247,252))
     val MUTED: Int get() = pal(rgb(93,88,123), rgb(181,175,218), rgb(203,194,235), rgb(166,166,184))
     val BLUE: Int get() = when (palette) {
-        "ocean" -> rgb(14,116,144); "forest" -> rgb(33,96,54)
-        "sunset" -> rgb(190,90,30); "rose" -> rgb(178,60,120)
-        else -> rgb(75,70,229) }
-    val LIME: Int get() = when (palette) {
-        "ocean" -> rgb(122,228,245)
-        "sunset" -> rgb(255,204,102)
-        "rose" -> rgb(255,168,214)
-        else -> if (dark) rgb(199,255,91) else rgb(183,243,77)
+        "ocean" -> rgb(14, 116, 144)
+        "forest" -> rgb(33, 96, 54)
+        "sunset" -> rgb(190, 90, 30)
+        "rose" -> rgb(178, 60, 120)
+        "crimson" -> rgb(200, 35, 60)
+        "violet" -> rgb(124, 58, 237)
+        "cyber" -> rgb(0, 119, 182)
+        "amber" -> rgb(180, 83, 9)
+        "mono" -> if (dark) rgb(82, 88, 110) else rgb(46, 49, 66)
+        else -> rgb(75, 70, 229)
     }
-    val ON_LIME: Int get() = rgb(26, 40, 0)
-    val LIME_SOFT: Int get() = if (dark) Color.argb(46, 199, 255, 91) else Color.rgb(223, 249, 168)
+    val LIME: Int get() = when (palette) {
+        "ocean" -> rgb(122, 228, 245)
+        "forest" -> if (dark) rgb(134, 244, 168) else rgb(118, 232, 152)
+        "sunset" -> rgb(255, 204, 102)
+        "rose" -> rgb(255, 168, 214)
+        "crimson" -> rgb(255, 148, 114)
+        "violet" -> rgb(226, 168, 255)
+        "cyber" -> rgb(77, 255, 184)
+        "amber" -> rgb(253, 224, 71)
+        "mono" -> rgb(222, 228, 242)
+        else -> if (dark) rgb(199, 255, 91) else rgb(183, 243, 77)
+    }
+    val ON_LIME: Int get() = contrastOn(LIME)
+    val LIME_SOFT: Int get() = if (dark) {
+        blend(CARD, LIME, 0.20f)
+    } else {
+        blend(Color.WHITE, LIME, 0.34f)
+    }
     val ACCENT: Int get() = if (dark) LIME else BLUE
     val SWITCH_ON: Int get() = BLUE
-    /** Exact Orion pastel container/foreground pairs. */
-    val PASTEL_BG = intArrayOf(0xFFE2DFFF.toInt(),0xFFDFF9A8.toInt(),0xFFCFF4FA.toInt(),0xFFFBE4CD.toInt(),0xFFCCF0F4.toInt(),0xFFD7F1DF.toInt(),0xFFF5D8F6.toInt())
-    val PASTEL_FG = intArrayOf(0xFF1E1A6B.toInt(),0xFF243900.toInt(),0xFF083A4A.toInt(),0xFF784819.toInt(),0xFF0D5B66.toInt(),0xFF216036.toInt(),0xFF7A247D.toInt())
-    fun pastelFg(seed:Int):Int = if(dark) TEXT else PASTEL_FG[((seed%7)+7)%7]
+    /** Palette-derived container/foreground pairs. */
+    val PASTEL_BG: IntArray get() = intArrayOf(
+        blend(CARD, BLUE, if (dark) 0.24f else 0.14f),
+        CARD,
+        LIME_SOFT,
+        CARD_INNER
+    )
+    val PASTEL_FG: IntArray get() = intArrayOf(
+        if (dark) TEXT else blend(Color.BLACK, BLUE, 0.72f),
+        TEXT,
+        contrastOn(LIME_SOFT),
+        if (dark) TEXT else BLUE
+    )
+    fun pastelFg(seed: Int): Int {
+        val idx = ((seed % 4) + 4) % 4
+        if (!dark) return PASTEL_FG[idx]
+        return if (idx == 2) LIME else TEXT
+    }
     fun font(context:Context):Typeface? = try{ androidx.core.content.res.ResourcesCompat.getFont(context, com.onebitmonochrome.blacksbbox.R.font.space_grotesk) }catch(_:Throwable){null}
     fun monoFont(context:Context):Typeface? = try{ androidx.core.content.res.ResourcesCompat.getFont(context, com.onebitmonochrome.blacksbbox.R.font.jetbrains_mono) }catch(_:Throwable){null}
     /** Spring interpolator, damping ~0.72. */
@@ -178,18 +291,7 @@ object LainUi {
         val d=0.72; val w=2*Math.PI*1.4
         (1-Math.exp(-d*w*x)*(Math.cos(w*Math.sqrt(1-d*d)*x)+d/Math.sqrt(1-d*d)*Math.sin(w*Math.sqrt(1-d*d)*x))).toFloat().coerceIn(0f,1.08f) }
     fun press(view:View){
-        view.setOnTouchListener { v,e -> when(e.actionMasked){
-            android.view.MotionEvent.ACTION_DOWN -> {
-                if (prefBool(v.context, "haptic_feedback", true))
-                    v.performHapticFeedback(
-                        android.view.HapticFeedbackConstants.KEYBOARD_TAP)
-                v.animate().scaleX(0.97f).scaleY(0.97f).setDuration(120L).setInterpolator(spring).start() }
-            android.view.MotionEvent.ACTION_UP -> {
-                com.onebitmonochrome.blacksbbox.util.LainSounds
-                    .play(v.context, "tap")
-                v.animate().scaleX(1f).scaleY(1f).setDuration(320L).setInterpolator(spring).start() }
-            android.view.MotionEvent.ACTION_CANCEL ->
-                v.animate().scaleX(1f).scaleY(1f).setDuration(320L).setInterpolator(spring).start() }; false }
+        com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.wirePressAndSound(view, "tap")
     }
 
     /** Smooth entrance: fade + slight rise, respecting animator scale. */
@@ -198,34 +300,40 @@ object LainUi {
             .getBoolean(key, def)
     } catch (_: Exception) { def }
 
-    /** Pastel blob card background, Orion Look & feel style. */
+    /** Palette-tinted Orion blob card background. */
     fun blobCard(context: Context, seed: Int, animated: Boolean = false): android.graphics.drawable.Drawable {
         apply(context)
-        val i = ((seed % 7) + 7) % 7
-        val base = if (dark) intArrayOf(Color.rgb(52,64,112),Color.rgb(78,58,124),Color.rgb(36,84,98),Color.rgb(102,74,52),Color.rgb(42,92,86),Color.rgb(52,96,70),Color.rgb(106,56,96))[i] else PASTEL_BG[i]
-        val blob = if (dark) Color.argb(52,255,255,255) else Color.argb(64,255,255,255)
-        return com.onebitmonochrome.blacksbbox.view.ui.BlobDrawable(base, blob, dp(context, 32).toFloat(), 0, animated && prefBool(context, "smooth_motion", true) && !prefBool(context, "disable_animations", false))
+        val i = ((seed % 4) + 4) % 4
+        val role = when (i) {
+            0 -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.INDIGO_SOFT
+            1 -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.SURFACE
+            2 -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.LIME_SOFT
+            else -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.INDIGO_SOFT
+        }
+        return com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.orionCardDrawable(
+            context, role, radiusDp = 28, animated = animated
+        )
     }
 
     fun badge(context: Context, seed: Int, animated: Boolean = false): android.graphics.drawable.Drawable {
         apply(context)
-        // Soft tint of the card hue, never near-black on dark cards.
-        val light = intArrayOf(
-            Color.argb(120,120,150,230), Color.argb(120,150,120,235),
-            Color.argb(120,90,190,215), Color.argb(130,240,180,110),
-            Color.argb(120,100,205,195), Color.argb(120,120,205,145),
-            Color.argb(120,235,150,235))
-        val darkC = intArrayOf(
-            Color.argb(150,110,140,220), Color.argb(150,150,125,230),
-            Color.argb(150,90,185,210), Color.argb(150,230,170,105),
-            Color.argb(150,95,200,190), Color.argb(150,115,200,140),
-            Color.argb(150,225,140,225))
-        val cols = if (dark) darkC else light
-        val i = ((seed % cols.size) + cols.size) % cols.size
+        val i = ((seed % 4) + 4) % 4
+        val color = when (i) {
+            0 -> LIME
+            1 -> BLUE
+            2 -> blend(CARD_INNER, BLUE, if (dark) 0.35f else 0.16f)
+            else -> LIME
+        }
         return com.onebitmonochrome.blacksbbox.view.ui.SquircleDrawable(
-            cols[i], intArrayOf(7,4,9,5,7,4,8)[i % 7],
+            color, intArrayOf(4, 7, 5, 8)[i],
             animated && prefBool(context, "smooth_motion", true) &&
                 !prefBool(context, "disable_animations", false))
+    }
+
+    fun badgeFg(seed: Int): Int = when (((seed % 4) + 4) % 4) {
+        0, 3 -> ON_LIME
+        1 -> Color.WHITE
+        else -> if (dark) LIME else BLUE
     }
 
     fun enter(view: View, delayMs: Long = 0L) {
@@ -324,43 +432,32 @@ object LainUi {
             view.visibility = View.VISIBLE
             view.alpha = 1f
             view.minimumWidth = dp(ctx, 64)
-            view.minimumHeight = dp(ctx, 40)
-            view.setPadding(dp(ctx, 6), dp(ctx, 4), dp(ctx, 6), dp(ctx, 4))
+            view.minimumHeight = dp(ctx, 48)
+            view.setPadding(dp(ctx, 6), dp(ctx, 6), dp(ctx, 6), dp(ctx, 6))
             view.requestLayout()
-            view.setOnTouchListener { v, e ->
-                if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN)
-                    v.animate().scaleX(1.08f).scaleY(1.08f)
-                        .setDuration(110L).start()
-                if (e.actionMasked == android.view.MotionEvent.ACTION_UP ||
-                    e.actionMasked == android.view.MotionEvent.ACTION_CANCEL)
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(260L)
-                        .setInterpolator(spring).start()
-                if (e.actionMasked == android.view.MotionEvent.ACTION_UP)
-                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(
-                        v.context,
-                        if ((v as CompoundButton).isChecked)
-                            "toggle_off" else "toggle_on")
-                false
+            if (view.getTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired) != true) {
+                view.setTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired, true)
+                view.setOnTouchListener { v, e ->
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN)
+                        v.animate().scaleX(1.08f).scaleY(1.08f)
+                            .setDuration(110L).start()
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                        e.actionMasked == android.view.MotionEvent.ACTION_CANCEL)
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(260L)
+                            .setInterpolator(spring).start()
+                    if (e.actionMasked == android.view.MotionEvent.ACTION_UP)
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(
+                            v.context,
+                            if ((v as CompoundButton).isChecked)
+                                "toggle_off" else "toggle_on")
+                    false
+                }
             }
             return
         }
-        when (view) {
-            is SwitchMaterial -> {
-                view.thumbTintList = stateList(Color.WHITE, MUTED)
-                view.trackTintList = stateList(SWITCH_ON, CARD_INNER)
-                // Material 1.12 SwitchMaterial has no thumbIconTintList
-                // setter; thumb icon tint comes from the theme style.
-            }
-            is SwitchCompat -> {
-                view.thumbTintList = stateList(Color.WHITE, MUTED)
-                view.trackTintList = stateList(SWITCH_ON, CARD_INNER)
-            }
-            is Switch -> {
-                view.thumbTintList = stateList(Color.WHITE, MUTED)
-                view.trackTintList = stateList(SWITCH_ON, CARD_INNER)
-            }
-            else -> view.buttonTintList = stateList(ACCENT, MUTED)
-        }
+        view.minimumHeight = dp(view.context, 48)
+        view.buttonTintList = stateList(ACCENT, MUTED)
+        com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.wireSoundOnly(view, "toggle_on")
     }
 
     fun dp(context: Context, value: Int): Int =
@@ -389,12 +486,12 @@ object LainUi {
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(context, 14) }
+        ).apply { topMargin = dp(context, 12) }
         layoutTransition = android.animation.LayoutTransition().apply {
             enableTransitionType(android.animation.LayoutTransition.CHANGING)
             setDuration(220L)
         }
-        enter(this, (stagger++ % 8) * 45L)
+        enter(this, (stagger++ % 8) * 40L)
     } }
 
     fun topBar(
@@ -406,59 +503,65 @@ object LainUi {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        bar.addView(icon(context, "←", onBack))
+        bar.addView(icon(context, "←", {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(context, "navigation")
+            onBack()
+        }))
         bar.addView(TextView(context).apply {
             text = title
-            textSize = 24f
+            textSize = 22f
             setTextColor(TEXT)
+            typeface = font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setPadding(dp(context, 10), 0, dp(context, 8), 0)
             layoutParams = LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
             )
         })
-        for ((glyph, action) in actions) bar.addView(icon(context, glyph, action))
+        for ((glyph, action) in actions) {
+            bar.addView(icon(context, glyph, {
+                com.onebitmonochrome.blacksbbox.util.LainSounds.play(context, "tap")
+                action()
+            }))
+        }
         return bar
     }
 
     fun icon(context: Context, glyph: String, onClick: () -> Unit): TextView =
         TextView(context).apply {
             text = glyph
-            textSize = 20f
+            textSize = 18f
             gravity = Gravity.CENTER
             setTextColor(TEXT)
-            layoutParams = LinearLayout.LayoutParams(dp(context, 46), dp(context, 52))
+            typeface = font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(context, 999).toFloat()
+                setColor(CARD_INNER)
+                setStroke(dp(context, 1), STROKE)
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(context, 48), dp(context, 48)).apply {
+                marginEnd = dp(context, 4)
+            }
             isClickable = true
+            isFocusable = true
+            press(this)
             setOnClickListener { onClick() }
         }
 
-    fun headerCard(context: Context, title: String, subtitle: String): LinearLayout {
-        val card = card(context)
-        val inner = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+    fun headerCard(context: Context, title: String, subtitle: String, badgeText: String = "ORION"): LinearLayout {
+        return com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.createHeroBanner(
+            context = context,
+            badgeText = badgeText,
+            title = title,
+            subtitle = subtitle,
+            showLoader = true
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(context, 10) }
+            enter(this, 35L)
         }
-        inner.addView(TextView(context).apply {
-            text = "◎"
-            textSize = 26f
-            gravity = Gravity.CENTER
-            setTextColor(MUTED)
-            background = round(context, CARD_INNER, 28)
-            layoutParams = LinearLayout.LayoutParams(dp(context, 56), dp(context, 56))
-        })
-        val texts = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(context, 16), 0, 0, 0)
-        }
-        texts.addView(TextView(context).apply {
-            text = title; textSize = 20f; setTextColor(TEXT)
-            setTypeface(typeface, Typeface.BOLD)
-        })
-        texts.addView(TextView(context).apply {
-            text = subtitle; textSize = 14f; setTextColor(MUTED)
-            setPadding(0, dp(context, 4), 0, 0)
-        })
-        inner.addView(texts)
-        card.addView(inner)
-        return card
     }
 
     /** Recursively restyle an existing programmatic view tree in place. */
@@ -466,11 +569,9 @@ object LainUi {
         apply(context)
         when (view) {
             is Button -> {
-                view.background = round(context, BLUE, 999)
-                view.setTextColor(Color.WHITE)
-                view.isAllCaps = false
-                view.stateListAnimator = null
-                press(view)
+                com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.stylePillButton(
+                    view, primaryIndigo = true
+                )
                 view.setPadding(dp(context, 16), dp(context, 10),
                     dp(context, 16), dp(context, 10))
                 (view.layoutParams as? ViewGroup.MarginLayoutParams)?.let {
@@ -478,17 +579,13 @@ object LainUi {
                 }
             }
             is CompoundButton -> styleOption(view)
-            is EditText -> {
-                view.background = round(context, PILL_BG, 20)
-                view.setTextColor(TEXT)
-                view.setHintTextColor(MUTED)
-                view.setPadding(dp(context, 16), dp(context, 14),
-                    dp(context, 16), dp(context, 14))
-            }
+            is EditText -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleInput(view)
             is Spinner -> {
                 view.background = round(context, PILL_BG, 20)
+                view.minimumHeight = dp(context, 48)
                 view.setPadding(dp(context, 12), dp(context, 10),
                     dp(context, 12), dp(context, 10))
+                com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.wireSoundOnly(view, "tap")
             }
             is ProgressBar -> {
                 view.progressTintList = ColorStateList.valueOf(BLUE)
@@ -504,23 +601,46 @@ object LainUi {
                 view.setTextColor(ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
                     intArrayOf(Color.WHITE, TEXT)))
+                view.chipStrokeColor = ColorStateList.valueOf(STROKE)
+                view.chipStrokeWidth = dp(context, 1).toFloat()
                 press(view)
             }
             is com.google.android.material.slider.Slider -> {
                 view.trackHeight = dp(context, 12); view.thumbRadius = dp(context, 14)
                 view.trackActiveTintList = ColorStateList.valueOf(BLUE)
                 view.trackInactiveTintList = ColorStateList.valueOf(PILL_BG)
-                view.thumbTintList = ColorStateList.valueOf(BLUE)
+                view.thumbTintList = ColorStateList.valueOf(LIME)
+                view.thumbStrokeColor = ColorStateList.valueOf(BLUE)
+                view.thumbStrokeWidth = dp(context, 2).toFloat()
+                if (view.getTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired) != true) {
+                    view.setTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired, true)
+                    view.addOnChangeListener { _, _, fromUser ->
+                        if (fromUser) com.onebitmonochrome.blacksbbox.util.LainSounds
+                            .play(view.context, "volume_adjust")
+                    }
+                }
             }
             is android.widget.SeekBar -> {
                 view.progressTintList = ColorStateList.valueOf(BLUE)
                 view.progressBackgroundTintList = ColorStateList.valueOf(PILL_BG)
-                view.thumbTintList = ColorStateList.valueOf(BLUE)
+                view.thumbTintList = ColorStateList.valueOf(LIME)
             }
             is com.google.android.material.tabs.TabLayout -> {
                 view.setBackgroundColor(Color.TRANSPARENT)
                 view.setSelectedTabIndicatorColor(BLUE)
                 view.tabRippleColor = ColorStateList.valueOf(PILL_BG)
+                if (view.getTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired) != true) {
+                    view.setTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired, true)
+                    view.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+                        override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) {
+                            com.onebitmonochrome.blacksbbox.util.LainSounds.play(view.context, "tap")
+                        }
+                        override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
+                        override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) {
+                            com.onebitmonochrome.blacksbbox.util.LainSounds.play(view.context, "tap")
+                        }
+                    })
+                }
             }
             is TextView -> {
                 font(context)?.let { f ->
@@ -543,9 +663,7 @@ object LainUi {
     /**
      * Restyle an XML-inflated tree in place: every switch/checkbox gets
      * the pill X/check style, toolbars get contrast three-dots, sliders/
-     * chips/tabs follow the palette, black/white text flips to theme
-     * text. RecyclerView children are styled as they attach, so list
-     * rows (preference, superuser, modules, apps) are covered too.
+     * chips/tabs/buttons follow the palette & wire retro SFX.
      */
     fun styleXmlTree(context: Context, view: View) {
         try { styleXmlTreeInner(context, view) } catch (_: Throwable) {}
@@ -554,6 +672,29 @@ object LainUi {
         apply(context)
         when (view) {
             is CompoundButton -> styleOption(view)
+            is com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton -> {
+                press(view)
+            }
+            is com.google.android.material.floatingactionbutton.FloatingActionButton -> {
+                press(view)
+            }
+            is com.google.android.material.button.MaterialButton -> {
+                view.isAllCaps = false
+                if (view.minimumHeight < dp(context, 48)) view.minimumHeight = dp(context, 48)
+                font(context)?.let { f ->
+                    view.typeface = Typeface.create(f, Typeface.BOLD)
+                }
+                press(view)
+            }
+            is Button -> {
+                view.isAllCaps = false
+                if (view.minimumHeight < dp(context, 48)) view.minimumHeight = dp(context, 48)
+                press(view)
+            }
+            is Spinner -> {
+                if (view.minimumHeight < dp(context, 48)) view.minimumHeight = dp(context, 48)
+                com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.wireSoundOnly(view, "tap")
+            }
             is androidx.appcompat.widget.Toolbar -> {
                 view.setTitleTextColor(TEXT)
                 view.setSubtitleTextColor(MUTED)
@@ -581,6 +722,9 @@ object LainUi {
                     arrayOf(intArrayOf(android.R.attr.state_checked),
                         intArrayOf()),
                     intArrayOf(Color.WHITE, TEXT)))
+                view.chipStrokeColor = ColorStateList.valueOf(STROKE)
+                view.chipStrokeWidth = dp(context, 1).toFloat()
+                press(view)
             }
             is com.google.android.material.slider.Slider -> {
                 view.trackHeight = dp(context, 12)
@@ -588,13 +732,37 @@ object LainUi {
                 view.trackActiveTintList = ColorStateList.valueOf(BLUE)
                 view.trackInactiveTintList =
                     ColorStateList.valueOf(PILL_BG)
-                view.thumbTintList = ColorStateList.valueOf(BLUE)
+                view.thumbTintList = ColorStateList.valueOf(LIME)
+                view.thumbStrokeColor = ColorStateList.valueOf(BLUE)
+                view.thumbStrokeWidth = dp(context, 2).toFloat()
+                if (view.getTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired) != true) {
+                    view.setTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired, true)
+                    view.addOnChangeListener { _, _, fromUser ->
+                        if (fromUser) com.onebitmonochrome.blacksbbox.util.LainSounds
+                            .play(view.context, "volume_adjust")
+                    }
+                }
             }
             is android.widget.SeekBar -> {
                 view.progressTintList = ColorStateList.valueOf(BLUE)
                 view.progressBackgroundTintList =
                     ColorStateList.valueOf(PILL_BG)
-                view.thumbTintList = ColorStateList.valueOf(BLUE)
+                view.thumbTintList = ColorStateList.valueOf(LIME)
+            }
+            is com.google.android.material.tabs.TabLayout -> {
+                view.setSelectedTabIndicatorColor(BLUE)
+                if (view.getTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired) != true) {
+                    view.setTag(com.onebitmonochrome.blacksbbox.R.id.tag_orion_sfx_wired, true)
+                    view.addOnTabSelectedListener(object : com.google.android.material.tabs.TabLayout.OnTabSelectedListener {
+                        override fun onTabSelected(tab: com.google.android.material.tabs.TabLayout.Tab) {
+                            com.onebitmonochrome.blacksbbox.util.LainSounds.play(view.context, "tap")
+                        }
+                        override fun onTabUnselected(tab: com.google.android.material.tabs.TabLayout.Tab) {}
+                        override fun onTabReselected(tab: com.google.android.material.tabs.TabLayout.Tab) {
+                            com.onebitmonochrome.blacksbbox.util.LainSounds.play(view.context, "tap")
+                        }
+                    })
+                }
             }
             is ProgressBar -> {
                 view.progressTintList = ColorStateList.valueOf(BLUE)

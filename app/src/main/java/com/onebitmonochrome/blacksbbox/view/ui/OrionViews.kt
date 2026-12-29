@@ -131,12 +131,14 @@ class MorphingLoaderView @JvmOverloads constructor(
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var phase = 0f
     private var animator: ValueAnimator? = null
-    private val colors = intArrayOf(
-        Color.rgb(75, 70, 229),
-        Color.rgb(183, 243, 77),
-        Color.rgb(14, 116, 144),
-        Color.rgb(165, 160, 255),
-        Color.rgb(122, 228, 245))
+    private fun paletteColors(): IntArray {
+        val primary = com.onebitmonochrome.blacksbbox.view.patch.LainUi.BLUE
+        val pop = com.onebitmonochrome.blacksbbox.view.patch.LainUi.LIME
+        val soft = androidx.core.graphics.ColorUtils.blendARGB(primary, Color.WHITE, 0.42f)
+        val mint = androidx.core.graphics.ColorUtils.blendARGB(pop, Color.WHITE, 0.30f)
+        val mid = androidx.core.graphics.ColorUtils.blendARGB(primary, pop, 0.50f)
+        return intArrayOf(primary, pop, soft, mid, mint)
+    }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
@@ -173,6 +175,7 @@ class MorphingLoaderView @JvmOverloads constructor(
         val depth = floatArrayOf(0f, 0.10f, 0.16f, 0.30f)
         val next = (seg + 1) % 4
         val rot = phase * (Math.PI / 2).toFloat()
+        val colors = paletteColors()
         val c1 = colors[seg % colors.size]; val c2 = colors[next % colors.size]
         paint.color = blend(c1, c2, t)
         val path = Path()

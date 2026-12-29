@@ -1,10 +1,8 @@
 package com.onebitmonochrome.blacksbbox.view.toki
 
-import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.view.ContextThemeWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
@@ -16,14 +14,18 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.databinding.ActivityTokiBinding
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.patch.LainUi
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,15 +45,31 @@ class TokiActivity : BaseActivity() {
     private val binding: ActivityTokiBinding by inflate()
     private var userId = 0
     private var updating = false
+    private var sectionIndex = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
         userId = currentUserID()
         initToolbar(binding.toolbarLayout.toolbar, R.string.toki_title, true)
+        OrionChrome.applyHeroAndSheet(
+            root = binding.tokiRoot,
+            toolbar = binding.toolbarLayout.toolbar,
+            heroCard = binding.heroCard,
+            heroBadge = binding.heroBadge,
+            heroTitle = binding.heroTitle,
+            heroSubtitle = binding.heroSubtitle,
+            sheetCard = binding.contentCard
+        )
+        OrionChrome.styleCard(binding.tokiMasterCard, OrionChrome.CardRole.INDIGO_SOFT, 24)
+        OrionChrome.stylePillButton(binding.tokiRestartTikTok, primaryLime = true)
+        OrionChrome.stylePillButton(binding.tokiLogs)
+        OrionChrome.stylePillButton(binding.tokiExport)
+        OrionChrome.stylePillButton(binding.tokiImport, primaryIndigo = true)
 
         binding.tokiMasterSwitch.setOnCheckedChangeListener { _, checked ->
             if (updating) return@setOnCheckedChangeListener
+            LainSounds.play(this, if (checked) "toggle_on" else "toggle_off")
             TokiSettings.setMasterEnabled(userId, checked)
             toast(
                 if (checked) "Toki on. Restart TikTok inside BlackBox."
@@ -60,10 +78,22 @@ class TokiActivity : BaseActivity() {
             if (checked) promptCloneTikTokIfNeeded()
             refreshStatus()
         }
-        binding.tokiRestartTikTok.setOnClickListener { restartTikTok() }
-        binding.tokiLogs.setOnClickListener { showLogs() }
-        binding.tokiExport.setOnClickListener { exportSettings() }
-        binding.tokiImport.setOnClickListener { importSettings() }
+        binding.tokiRestartTikTok.setOnClickListener {
+            LainSounds.play(this, "tap")
+            restartTikTok()
+        }
+        binding.tokiLogs.setOnClickListener {
+            LainSounds.play(this, "tap")
+            showLogs()
+        }
+        binding.tokiExport.setOnClickListener {
+            LainSounds.play(this, "tap")
+            exportSettings()
+        }
+        binding.tokiImport.setOnClickListener {
+            LainSounds.play(this, "tap")
+            importSettings()
+        }
 
         buildSections()
         refreshStatus()
@@ -79,12 +109,10 @@ class TokiActivity : BaseActivity() {
     private fun buildSections() {
         val container = binding.tokiSections
         container.removeAllViews()
+        sectionIndex = 0
         for (section in TokiSettings.sections()) {
             container.addView(sectionCard(section) { card ->
                 if (section == TokiSettings.SECTION_REGION) {
-                    // Self-contained Toki-style region hiding: preset
-                    // picker + independent SIM/language/timezone/GPS
-                    // toggles. Does not use the Device Spoofing menu.
                     card.addView(regionHeader())
                 }
                 for (feature in TokiSettings.FEATURES.filter { it.section == section }) {
@@ -120,27 +148,28 @@ class TokiActivity : BaseActivity() {
     }
 
     private fun sectionCard(title: String, fill: (LinearLayout) -> Unit): View {
+        LainUi.apply(this)
+        val role = if (sectionIndex++ % 2 == 0) {
+            OrionChrome.CardRole.SURFACE
+        } else {
+            OrionChrome.CardRole.INDIGO_SOFT
+        }
         val card = MaterialCardView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(16) }
-            radius = dp(20).toFloat()
-            cardElevation = 0f
-            setCardBackgroundColor(
-                com.google.android.material.color.MaterialColors.getColor(
-                    this, com.google.android.material.R.attr.colorSurfaceContainerLow
-                )
-            )
+            ).apply { topMargin = dp(14) }
         }
+        OrionChrome.styleCard(card, role, 24)
         val inner = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(18), dp(16), dp(18), dp(18))
         }
         inner.addView(TextView(this).apply {
             text = title
-            textSize = 16f
-            setTypeface(typeface, Typeface.BOLD)
+            textSize = 17f
+            setTextColor(LainUi.TEXT)
+            typeface = LainUi.font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
         })
         fill(inner)
         card.addView(inner)
@@ -148,14 +177,18 @@ class TokiActivity : BaseActivity() {
     }
 
     private fun featureRow(feature: TokiSettings.Feature): View {
+        LainUi.apply(this)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
             setPadding(0, dp(12), 0, 0)
         }
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
         }
         texts.addView(TextView(this).apply {
             text = if (feature.phase > 2) {
@@ -164,17 +197,22 @@ class TokiActivity : BaseActivity() {
                 feature.label
             }
             textSize = 15f
+            setTextColor(LainUi.TEXT)
+            typeface = LainUi.font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
         })
         texts.addView(TextView(this).apply {
             text = feature.description
-            textSize = 13f
-            alpha = 0.75f
+            textSize = 12.5f
+            setTextColor(LainUi.MUTED)
+            typeface = LainUi.font(context)
         })
         row.addView(texts)
         val switch = SwitchMaterial(this).apply {
             isChecked = TokiSettings.isFeatureEnabled(userId, feature)
             isEnabled = feature.phase <= 2
+            LainUi.styleOption(this)
             setOnCheckedChangeListener { _, checked ->
+                LainSounds.play(this@TokiActivity, if (checked) "toggle_on" else "toggle_off")
                 TokiSettings.setFeatureEnabled(userId, feature.id, checked)
                 toast("Restart TikTok inside BlackBox to apply")
             }
@@ -185,11 +223,7 @@ class TokiActivity : BaseActivity() {
 
     private fun speedRow(): View {
         val speeds = listOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
-        val button = MaterialButton(
-            ContextThemeWrapper(
-                this, com.google.android.material.R.style.Widget_Material3_Button_TonalButton
-            )
-        ).apply {
+        val button = MaterialButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -199,6 +233,7 @@ class TokiActivity : BaseActivity() {
             }
             label()
             setOnClickListener {
+                LainSounds.play(this@TokiActivity, "tap")
                 val current = TokiSettings.getPlaybackSpeed(userId)
                 val next = speeds.firstOrNull { it > current + 0.01f } ?: speeds.first()
                 TokiSettings.setPlaybackSpeed(userId, next)
@@ -206,17 +241,13 @@ class TokiActivity : BaseActivity() {
                 toast("Restart TikTok inside BlackBox to apply")
             }
         }
+        OrionChrome.stylePillButton(button)
         return button
     }
 
-
     private fun opacityRow(): View {
         val values = listOf(0.2f, 0.35f, 0.5f, 0.65f, 0.8f, 1.0f)
-        val button = MaterialButton(
-            ContextThemeWrapper(
-                this, com.google.android.material.R.style.Widget_Material3_Button_TonalButton
-            )
-        ).apply {
+        val button = MaterialButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -226,6 +257,7 @@ class TokiActivity : BaseActivity() {
             }
             label()
             setOnClickListener {
+                LainSounds.play(this@TokiActivity, "tap")
                 val current = TokiSettings.getLayoutOpacity(userId)
                 val next = values.firstOrNull { it > current + 0.01f } ?: values.first()
                 TokiSettings.setLayoutOpacity(userId, next)
@@ -233,6 +265,7 @@ class TokiActivity : BaseActivity() {
                 toast("Restart TikTok inside BlackBox to apply")
             }
         }
+        OrionChrome.stylePillButton(button)
         return button
     }
 
@@ -240,22 +273,24 @@ class TokiActivity : BaseActivity() {
         val fields = linkedMapOf<String, EditText>()
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(8))
+            setPadding(dp(24), dp(12), dp(24), dp(8))
         }
         column.addView(TextView(this).apply {
             text = "For You only. 0 = no bound. Counts accept 20K / 1.5M."
             textSize = 13f
-            alpha = 0.75f
+            setTextColor(LainUi.MUTED)
         })
         fun field(key: String, label: String) {
             column.addView(TextView(this).apply {
                 text = label
                 textSize = 13f
-                setPadding(0, dp(12), 0, 0)
+                setTextColor(LainUi.TEXT)
+                setPadding(0, dp(12), 0, dp(4))
             })
             val input = EditText(this).apply {
                 setText(TokiSettings.getFeedRange(userId, key).toString())
                 setSingleLine(true)
+                OrionChrome.styleInput(this)
             }
             fields[key] = input
             column.addView(input)
@@ -266,17 +301,21 @@ class TokiActivity : BaseActivity() {
         field("feed_likes_max", "Likes max")
         field("feed_duration_min_sec", "Duration min (seconds)")
         field("feed_duration_max_sec", "Duration max (seconds)")
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Feed ranges")
             .setView(ScrollView(this).apply { addView(column) })
             .setPositiveButton(R.string.done) { _, _ ->
                 for ((key, input) in fields) {
                     TokiSettings.setFeedRange(userId, key, parseCount(input.text.toString()))
                 }
+                LainSounds.play(this, "success")
                 toast("Saved. Restart TikTok inside BlackBox to apply.")
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                LainSounds.play(this, "tap")
+            }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun parseCount(raw: String): Long {
@@ -295,22 +334,24 @@ class TokiActivity : BaseActivity() {
         val fields = linkedMapOf<String, EditText>()
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(8))
+            setPadding(dp(24), dp(12), dp(24), dp(8))
         }
         column.addView(TextView(this).apply {
             text = "For You only. Comma-separated, case-insensitive."
             textSize = 13f
-            alpha = 0.75f
+            setTextColor(LainUi.MUTED)
         })
         fun field(key: String, label: String) {
             column.addView(TextView(this).apply {
                 text = label
                 textSize = 13f
-                setPadding(0, dp(12), 0, 0)
+                setTextColor(LainUi.TEXT)
+                setPadding(0, dp(12), 0, dp(4))
             })
             val input = EditText(this).apply {
                 setText(TokiSettings.getFeedKeywords(userId, key))
                 hint = "word1, word2"
+                OrionChrome.styleInput(this)
             }
             fields[key] = input
             column.addView(input)
@@ -318,28 +359,33 @@ class TokiActivity : BaseActivity() {
         field("feed_keywords_desc", "Description keywords")
         field("feed_keywords_tag", "Hashtag keywords (without #)")
         field("feed_keywords_author", "Author keywords (without @)")
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Keyword filters")
             .setView(ScrollView(this).apply { addView(column) })
             .setPositiveButton(R.string.done) { _, _ ->
                 for ((key, input) in fields) {
                     TokiSettings.setFeedKeywords(userId, key, input.text.toString())
                 }
+                LainSounds.play(this, "success")
                 toast("Saved. Restart TikTok inside BlackBox to apply.")
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                LainSounds.play(this, "tap")
+            }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun regionHeader(): View {
+        LainUi.apply(this)
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val config = TokiRegion.resolve(userId)
         column.addView(TextView(this).apply {
             text = "TikTok sees this region instead of yours. Built into " +
                 "Toki features (like the Toki module); independent from " +
                 "Device Spoofing, and takes precedence inside TikTok."
-            textSize = 13f
-            alpha = 0.75f
+            textSize = 12.5f
+            setTextColor(LainUi.MUTED)
             setPadding(0, dp(8), 0, 0)
         })
         column.addView(navButton(
@@ -350,8 +396,9 @@ class TokiActivity : BaseActivity() {
             text = "SIM ${config.operatorCode} ${config.operatorName} · " +
                 "${config.languageTag} · ${config.timeZoneId} · " +
                 "GPS ${config.latitude}, ${config.longitude}"
-            textSize = 13f
-            alpha = 0.75f
+            textSize = 12f
+            typeface = LainUi.monoFont(context)
+            setTextColor(LainUi.MUTED)
             setPadding(0, dp(8), 0, 0)
         })
         return column
@@ -372,18 +419,22 @@ class TokiActivity : BaseActivity() {
         val current = presets.indexOfFirst {
             it.isoCode == TokiSettings.getRegionIso(userId)
         }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Target region")
-            .setSingleChoiceItems(items, current) { dialog, which ->
+            .setSingleChoiceItems(items, current) { d, which ->
+                LainSounds.play(this, "success")
                 val preset = presets[which]
                 TokiSettings.setRegionIso(userId, preset.isoCode)
-                dialog.dismiss()
+                d.dismiss()
                 buildSections()
                 refreshStatus()
                 toast("Region: ${preset.englishName}. Restart TikTok inside BlackBox.")
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                LainSounds.play(this, "tap")
+            }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun showCustomRegionDialog() {
@@ -391,17 +442,19 @@ class TokiActivity : BaseActivity() {
         val fields = linkedMapOf<String, EditText>()
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(8))
+            setPadding(dp(24), dp(12), dp(24), dp(8))
         }
         fun field(key: String, label: String, value: String) {
             column.addView(TextView(this).apply {
                 text = label
                 textSize = 13f
-                setPadding(0, dp(12), 0, 0)
+                setTextColor(LainUi.TEXT)
+                setPadding(0, dp(12), 0, dp(4))
             })
             val input = EditText(this).apply {
                 setText(value)
                 setSingleLine(true)
+                OrionChrome.styleInput(this)
             }
             fields[key] = input
             column.addView(input)
@@ -419,7 +472,7 @@ class TokiActivity : BaseActivity() {
         field("custom_longitude", "Custom longitude",
             TokiSettings.getRegionCustom(userId, "custom_longitude", config.longitude.toString()))
         val scroll = ScrollView(this).apply { addView(column) }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Custom region values")
             .setView(scroll)
             .setPositiveButton(R.string.done) { _, _ ->
@@ -428,29 +481,41 @@ class TokiActivity : BaseActivity() {
                 val lng = fields.getValue("custom_longitude").text.toString().trim()
                 val tz = fields.getValue("custom_timezone").text.toString().trim()
                 when {
-                    code.isNotEmpty() && !code.matches(Regex("[0-9]{5,6}")) ->
+                    code.isNotEmpty() && !code.matches(Regex("[0-9]{5,6}")) -> {
+                        LainSounds.play(this, "error")
                         toast("Operator code must be 5-6 digits")
+                    }
                     lat.isNotEmpty() && (lat.toDoubleOrNull() == null ||
-                        lat.toDouble() !in -90.0..90.0) ->
+                        lat.toDouble() !in -90.0..90.0) -> {
+                        LainSounds.play(this, "error")
                         toast("Latitude must be between -90 and 90")
+                    }
                     lng.isNotEmpty() && (lng.toDoubleOrNull() == null ||
-                        lng.toDouble() !in -180.0..180.0) ->
+                        lng.toDouble() !in -180.0..180.0) -> {
+                        LainSounds.play(this, "error")
                         toast("Longitude must be between -180 and 180")
-                    tz.isNotEmpty() && tz !in java.util.TimeZone.getAvailableIDs() ->
+                    }
+                    tz.isNotEmpty() && tz !in java.util.TimeZone.getAvailableIDs() -> {
+                        LainSounds.play(this, "error")
                         toast("Unknown timezone ID")
+                    }
                     else -> {
                         for ((key, input) in fields) {
                             TokiSettings.setRegionCustom(
                                 userId, key, input.text.toString())
                         }
+                        LainSounds.play(this, "success")
                         buildSections()
                         refreshStatus()
                         toast("Saved. Restart TikTok inside BlackBox to apply.")
                     }
                 }
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                LainSounds.play(this, "tap")
+            }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun toggleRow(
@@ -459,39 +524,55 @@ class TokiActivity : BaseActivity() {
         checked: Boolean,
         onChange: (Boolean) -> Unit
     ): View {
+        LainUi.apply(this)
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(48)
             setPadding(0, dp(12), 0, 0)
         }
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
         }
-        texts.addView(TextView(this).apply { text = title; textSize = 15f })
         texts.addView(TextView(this).apply {
-            text = description; textSize = 13f; alpha = 0.75f
+            text = title
+            textSize = 15f
+            setTextColor(LainUi.TEXT)
+            typeface = LainUi.font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+        })
+        texts.addView(TextView(this).apply {
+            text = description
+            textSize = 12.5f
+            setTextColor(LainUi.MUTED)
+            typeface = LainUi.font(context)
         })
         row.addView(texts)
         row.addView(SwitchMaterial(this).apply {
             isChecked = checked
-            setOnCheckedChangeListener { _, value -> onChange(value) }
+            LainUi.styleOption(this)
+            setOnCheckedChangeListener { _, value ->
+                LainSounds.play(this@TokiActivity, if (value) "toggle_on" else "toggle_off")
+                onChange(value)
+            }
         })
         return row
     }
 
     private fun navButton(label: String, onClick: () -> Unit): View =
-        MaterialButton(
-            ContextThemeWrapper(
-                this, com.google.android.material.R.style.Widget_Material3_Button_TonalButton
-            )
-        ).apply {
+        MaterialButton(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(8) }
+            ).apply { topMargin = dp(10) }
             text = label
-            setOnClickListener { onClick() }
+            setOnClickListener {
+                LainSounds.play(this@TokiActivity, "tap")
+                onClick()
+            }
+            OrionChrome.stylePillButton(this)
         }
 
     // ---- Status -----------------------------------------------------------
@@ -604,29 +685,34 @@ class TokiActivity : BaseActivity() {
                     }
                 }
             } ?: return@launch
-            AlertDialog.Builder(this@TokiActivity)
+            val dialog = AlertDialog.Builder(this@TokiActivity)
                 .setTitle(R.string.toki_title)
                 .setMessage(
                     "TikTok is not inside BlackBox yet. Clone it from your " +
                         "installed apps now so Toki features can run in it?"
                 )
                 .setPositiveButton(R.string.toki_clone_tiktok) { _, _ ->
+                    LainSounds.play(this@TokiActivity, "tap")
                     lifecycleScope.launch {
-                        val message = withContext(Dispatchers.IO) {
+                        val (ok, message) = withContext(Dispatchers.IO) {
                             val result = BlackBoxCore.get()
                                 .installPackageAsUser(hostPackage, userId)
                             if (result != null && result.success) {
-                                "TikTok cloned. Open it inside BlackBox."
+                                true to "TikTok cloned. Open it inside BlackBox."
                             } else {
-                                "Clone failed: ${result?.msg ?: "no result"}"
+                                false to "Clone failed: ${result?.msg ?: "no result"}"
                             }
                         }
+                        LainSounds.play(this@TokiActivity, if (ok) "success" else "error")
                         toast(message)
                         refreshStatus()
                     }
                 }
-                .setNegativeButton(R.string.cancel, null)
+                .setNegativeButton(R.string.cancel) { _, _ ->
+                    LainSounds.play(this@TokiActivity, "tap")
+                }
                 .show()
+            OrionChrome.styleAlertDialog(dialog)
         }
     }
 
@@ -644,6 +730,7 @@ class TokiActivity : BaseActivity() {
                 Thread.sleep(600)
                 BlackBoxCore.get().launchApk(pkg, userId)
             }
+            LainSounds.play(this@TokiActivity, if (launched) "launch" else "error")
             toast(
                 if (launched) "TikTok restarted inside BlackBox"
                 else "TikTok is not cloned into BlackBox yet"
@@ -685,47 +772,65 @@ class TokiActivity : BaseActivity() {
     private fun importSettings() {
         val input = EditText(this).apply {
             hint = "Paste Toki settings JSON"
-            setPadding(dp(24), dp(16), dp(24), dp(16))
+            OrionChrome.styleInput(this)
         }
-        AlertDialog.Builder(this)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(12), dp(24), dp(8))
+            addView(input)
+        }
+        val dialog = AlertDialog.Builder(this)
             .setTitle(R.string.toki_import)
-            .setView(input)
+            .setView(box)
             .setPositiveButton(R.string.done) { _, _ ->
                 lifecycleScope.launch {
                     try {
                         withContext(Dispatchers.IO) {
                             TokiSettings.importJson(userId, input.text.toString())
                         }
+                        LainSounds.play(this@TokiActivity, "success")
                         toast("Toki settings imported. Restart TikTok to apply.")
                         buildSections()
                         refreshStatus()
                     } catch (t: Throwable) {
+                        LainSounds.play(this@TokiActivity, "error")
                         toast("Import failed: ${t.message}")
                     }
                 }
             }
-            .setNegativeButton(R.string.cancel, null)
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                LainSounds.play(this, "tap")
+            }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun showTextDialog(title: String, text: String) {
+        LainUi.apply(this)
         val textView = TextView(this).apply {
             setTextIsSelectable(true)
+            setTextColor(LainUi.TEXT)
+            typeface = LainUi.monoFont(context)
+            textSize = 12f
             setPadding(dp(24), dp(16), dp(24), dp(16))
             this.text = text
         }
         val scroll = ScrollView(this).apply { addView(textView) }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(title)
             .setView(scroll)
-            .setNegativeButton(R.string.done, null)
+            .setNegativeButton(R.string.done) { _, _ ->
+                LainSounds.play(this, "tap")
+            }
             .setNeutralButton(R.string.module_copy_logs) { _, _ ->
+                LainSounds.play(this, "success")
                 val clipboard =
                     getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 clipboard.setPrimaryClip(ClipData.newPlainText(title, text))
                 toast(getString(R.string.module_logs_copied))
             }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun dp(value: Int): Int =

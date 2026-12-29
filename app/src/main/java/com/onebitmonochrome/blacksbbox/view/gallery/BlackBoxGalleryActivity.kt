@@ -4,7 +4,6 @@ import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
@@ -17,9 +16,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.databinding.ActivityBlackboxGalleryBinding
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.LoadingActivity
+import com.onebitmonochrome.blacksbbox.view.patch.LainUi
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -39,11 +41,22 @@ class BlackBoxGalleryActivity : LoadingActivity() {
 
     private val adapter: BlackBoxGalleryAdapter = BlackBoxGalleryAdapter(
         onClicked = { entry ->
-            if (selected.isNotEmpty()) toggleSelect(entry) else
-                previewLauncher.launch(BlackBoxGalleryPreviewActivity.intentFor(
-                    this, userId, entry.id, adapter.entries().map { it.id }.toLongArray()))
+            if (selected.isNotEmpty()) {
+                LainSounds.play(this, "tap")
+                toggleSelect(entry)
+            } else {
+                LainSounds.play(this, "navigation")
+                previewLauncher.launch(
+                    BlackBoxGalleryPreviewActivity.intentFor(
+                        this, userId, entry.id, adapter.entries().map { it.id }.toLongArray()
+                    )
+                )
+            }
         },
-        onLongClicked = { toggleSelect(it) }
+        onLongClicked = {
+            LainSounds.play(this, "tap")
+            toggleSelect(it)
+        }
     )
     private val previewLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { loadMedia(true) }
@@ -54,13 +67,24 @@ class BlackBoxGalleryActivity : LoadingActivity() {
             lifecycleScope.launch {
                 val n = withContext(Dispatchers.IO) {
                     var ok = 0
-                    uris.forEach { uri -> runCatching {
-                        BlackBoxMediaStore.importMedia(this@BlackBoxGalleryActivity, userId, uri, contentResolver.getType(uri)); ok++
-                    } }
+                    uris.forEach { uri ->
+                        runCatching {
+                            BlackBoxMediaStore.importMedia(
+                                this@BlackBoxGalleryActivity,
+                                userId,
+                                uri,
+                                contentResolver.getType(uri)
+                            )
+                            ok++
+                        }
+                    }
                     if (ok > 0) BlackBoxMediaStore.rescanUser(userId)
                     ok
                 }
-                hideLoading(); toast("Imported $n item(s)"); loadMedia(true)
+                hideLoading()
+                LainSounds.play(this@BlackBoxGalleryActivity, if (n > 0) "success" else "error")
+                toast("Imported $n item(s)")
+                loadMedia(true)
             }
         }
 
@@ -68,12 +92,44 @@ class BlackBoxGalleryActivity : LoadingActivity() {
         super.onCreate(savedInstanceState)
         setContentView(viewBinding.root)
         initToolbar(viewBinding.toolbarLayout.toolbar, R.string.blackbox_gallery_title, true)
-        viewBinding.toolbarLayout.toolbar.subtitle = BlackBoxGalleryUserPicker.subtitleForUser(userId)
+        val userSubtitle = BlackBoxGalleryUserPicker.subtitleForUser(userId)
+        viewBinding.toolbarLayout.toolbar.subtitle = userSubtitle
+
+        OrionChrome.applyHeroAndSheet(
+            root = viewBinding.galleryRoot,
+            toolbar = viewBinding.toolbarLayout.toolbar,
+            heroCard = viewBinding.heroCard,
+            heroBadge = viewBinding.heroBadge,
+            heroTitle = viewBinding.heroTitle,
+            heroSubtitle = viewBinding.heroSubtitle,
+            sheetCard = viewBinding.contentCard,
+            applyBottomInsetTo = viewBinding.recyclerView
+        )
+        viewBinding.heroSubtitle.text = "$userSubtitle · Isolated virtual media"
+
+        OrionChrome.styleInput(viewBinding.searchView)
+        OrionChrome.stylePillButton(viewBinding.refreshButton)
+        OrionChrome.stylePillButton(viewBinding.openGuestGalleryButton, primaryIndigo = true)
+        OrionChrome.stylePillButton(viewBinding.filterButton)
+        OrionChrome.stylePillButton(viewBinding.albumButton)
+        OrionChrome.stylePillButton(viewBinding.sortButton)
+        OrionChrome.stylePillButton(viewBinding.importButton, primaryLime = true)
+        OrionChrome.stylePillButton(viewBinding.shareSelectedButton)
+        OrionChrome.stylePillButton(viewBinding.exportSelectedButton, primaryIndigo = true)
+        OrionChrome.stylePillButton(viewBinding.deleteSelectedButton, danger = true)
+
+        viewBinding.countView.setTextColor(LainUi.MUTED)
+        viewBinding.emptyView.setTextColor(LainUi.MUTED)
+
         viewBinding.recyclerView.layoutManager = GridLayoutManager(this, 3)
         viewBinding.recyclerView.adapter = adapter
-        viewBinding.refreshButton.setOnClickListener { loadMedia(true) }
+        viewBinding.refreshButton.setOnClickListener {
+            LainSounds.play(this, "tap")
+            loadMedia(true)
+        }
         refreshGuestButton()
         viewBinding.openGuestGalleryButton.setOnClickListener {
+            LainSounds.play(this, "tap")
             showLoading()
             lifecycleScope.launch {
                 val installed = withContext(Dispatchers.IO) {
@@ -84,14 +140,21 @@ class BlackBoxGalleryActivity : LoadingActivity() {
                     val ok = withContext(Dispatchers.IO) {
                         BlackBoxGuestGalleryInstaller.ensureInstalled(this@BlackBoxGalleryActivity, userId)
                     }
-                    hideLoading(); refreshGuestButton()
+                    hideLoading()
+                    refreshGuestButton()
+                    LainSounds.play(this@BlackBoxGalleryActivity, if (ok) "success" else "error")
                     toast(if (ok) "✓ Gallery added to User $userId" else "Could not add gallery to User $userId (see logs)")
                 } else {
                     val ok = withContext(Dispatchers.IO) {
                         BlackBoxGuestGalleryInstaller.launch(this@BlackBoxGalleryActivity, userId)
                     }
                     hideLoading()
-                    if (!ok) toast(R.string.blackbox_gallery_open_guest_failed)
+                    if (ok) {
+                        LainSounds.play(this@BlackBoxGalleryActivity, "launch")
+                    } else {
+                        LainSounds.play(this@BlackBoxGalleryActivity, "error")
+                        toast(R.string.blackbox_gallery_open_guest_failed)
+                    }
                 }
             }
         }
@@ -101,38 +164,74 @@ class BlackBoxGalleryActivity : LoadingActivity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         })
         viewBinding.filterButton.setOnClickListener {
+            LainSounds.play(this, "tap")
             val names = arrayOf("All", "Photos", "Videos", "★ Favorites")
-            AlertDialog.Builder(this).setTitle("Show").setItems(names) { _, w ->
-                filter = w; viewBinding.filterButton.text = names[w]; applyFilter()
-            }.show()
+            val dlg = AlertDialog.Builder(this).setTitle("Show").setItems(names) { _, w ->
+                LainSounds.play(this, "tap")
+                filter = w
+                viewBinding.filterButton.text = names[w]
+                applyFilter()
+            }.create()
+            dlg.setOnShowListener { OrionChrome.styleAlertDialog(dlg) }
+            dlg.show()
         }
         viewBinding.albumButton.setOnClickListener {
+            LainSounds.play(this, "tap")
             val albums = listOf<String?>(null) + all.mapNotNull { it.bucketDisplayName?.takeIf { n -> n.isNotBlank() } }.distinct().sorted()
             val labels = albums.map { it ?: "All albums" }.toTypedArray()
-            AlertDialog.Builder(this).setTitle("Album").setItems(labels) { _, w ->
-                album = albums[w]; viewBinding.albumButton.text = labels[w]; applyFilter()
-            }.show()
+            val dlg = AlertDialog.Builder(this).setTitle("Album").setItems(labels) { _, w ->
+                LainSounds.play(this, "tap")
+                album = albums[w]
+                viewBinding.albumButton.text = labels[w]
+                applyFilter()
+            }.create()
+            dlg.setOnShowListener { OrionChrome.styleAlertDialog(dlg) }
+            dlg.show()
         }
         viewBinding.sortButton.setOnClickListener {
+            LainSounds.play(this, "tap")
             val names = arrayOf("Newest", "Oldest", "Name A-Z", "Largest")
-            AlertDialog.Builder(this).setTitle("Sort").setItems(names) { _, w ->
-                sort = w; viewBinding.sortButton.text = names[w]; applyFilter()
-            }.show()
+            val dlg = AlertDialog.Builder(this).setTitle("Sort").setItems(names) { _, w ->
+                LainSounds.play(this, "tap")
+                sort = w
+                viewBinding.sortButton.text = names[w]
+                applyFilter()
+            }.create()
+            dlg.setOnShowListener { OrionChrome.styleAlertDialog(dlg) }
+            dlg.show()
         }
-        viewBinding.importButton.setOnClickListener { importLauncher.launch(arrayOf("image/*", "video/*")) }
-        viewBinding.shareSelectedButton.setOnClickListener { shareSelected() }
-        viewBinding.exportSelectedButton.setOnClickListener { exportSelected() }
-        viewBinding.deleteSelectedButton.setOnClickListener { deleteSelected() }
+        viewBinding.importButton.setOnClickListener {
+            LainSounds.play(this, "tap")
+            importLauncher.launch(arrayOf("image/*", "video/*"))
+        }
+        viewBinding.shareSelectedButton.setOnClickListener {
+            LainSounds.play(this, "tap")
+            shareSelected()
+        }
+        viewBinding.exportSelectedButton.setOnClickListener {
+            LainSounds.play(this, "tap")
+            exportSelected()
+        }
+        viewBinding.deleteSelectedButton.setOnClickListener {
+            LainSounds.play(this, "tap")
+            deleteSelected()
+        }
         loadMedia(true)
     }
 
-    override fun onResume() { super.onResume(); refreshGuestButton(); if (all.isNotEmpty()) loadMedia(false) }
+    override fun onResume() {
+        super.onResume()
+        refreshGuestButton()
+        if (all.isNotEmpty()) loadMedia(false)
+    }
 
     private fun refreshGuestButton() {
         lifecycleScope.launch {
             val installed = withContext(Dispatchers.IO) {
-                runCatching { top.niunaijun.blackbox.BlackBoxCore.get()
-                    .isInstalled(BlackBoxGuestGalleryInstaller.PACKAGE_NAME, userId) }.getOrDefault(false)
+                runCatching {
+                    top.niunaijun.blackbox.BlackBoxCore.get()
+                        .isInstalled(BlackBoxGuestGalleryInstaller.PACKAGE_NAME, userId)
+                }.getOrDefault(false)
             }
             viewBinding.openGuestGalleryButton.text =
                 if (installed) "Open Guest App" else "➕ Add Gallery to User $userId"
@@ -141,17 +240,25 @@ class BlackBoxGalleryActivity : LoadingActivity() {
 
     private fun toggleSelect(e: BlackBoxMediaEntry) {
         if (e.id in selected) selected.remove(e.id) else selected.add(e.id)
-        adapter.selectedIds = selected.toSet(); adapter.notifyDataSetChanged(); updateSelectionUi()
+        adapter.selectedIds = selected.toSet()
+        adapter.notifyDataSetChanged()
+        updateSelectionUi()
     }
+
     private fun updateSelectionUi() {
         viewBinding.selectionRow.visibility = if (selected.isEmpty()) View.GONE else View.VISIBLE
-        if (selected.isNotEmpty()) viewBinding.countView.text = "${selected.size} selected (long-press / tap to change)"
-        else applyFilterCount()
+        if (selected.isNotEmpty()) {
+            viewBinding.countView.text = "${selected.size} selected (long-press / tap to change)"
+        } else {
+            applyFilterCount()
+        }
     }
+
     private fun selectedEntries() = all.filter { it.id in selected }
 
     private fun shareSelected() {
-        val entries = selectedEntries(); if (entries.isEmpty()) return
+        val entries = selectedEntries()
+        if (entries.isEmpty()) return
         val uris = ArrayList(entries.map { it.publicUri })
         val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
             type = if (entries.all { it.isVideo }) "video/*" else if (entries.none { it.isVideo }) "image/*" else "*/*"
@@ -162,22 +269,31 @@ class BlackBoxGalleryActivity : LoadingActivity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         runCatching { startActivity(Intent.createChooser(intent, "Share")) }
-            .onFailure { toast(R.string.blackbox_gallery_share_failed) }
+            .onFailure {
+                LainSounds.play(this, "error")
+                toast(R.string.blackbox_gallery_share_failed)
+            }
     }
 
     private fun exportSelected() {
-        val entries = selectedEntries(); if (entries.isEmpty()) return
+        val entries = selectedEntries()
+        if (entries.isEmpty()) return
         showLoading()
         lifecycleScope.launch {
             val n = withContext(Dispatchers.IO) { entries.count { exportOne(it) } }
-            hideLoading(); toast("Exported $n to phone gallery"); selected.clear(); updateSelectionUi(); applyFilter()
+            hideLoading()
+            LainSounds.play(this@BlackBoxGalleryActivity, if (n > 0) "success" else "error")
+            toast("Exported $n to phone gallery")
+            selected.clear()
+            updateSelectionUi()
+            applyFilter()
         }
     }
 
     private fun exportOne(e: BlackBoxMediaEntry): Boolean {
         return try {
             val collection = if (e.isVideo) MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-                else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            else MediaStore.Images.Media.EXTERNAL_CONTENT_URI
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, e.displayName ?: "lainbox-media")
                 put(MediaStore.MediaColumns.MIME_TYPE, e.mimeType ?: if (e.isVideo) "video/mp4" else "image/jpeg")
@@ -190,26 +306,38 @@ class BlackBoxGalleryActivity : LoadingActivity() {
             contentResolver.openOutputStream(uri)?.use { out -> File(e.filePath).inputStream().use { it.copyTo(out) } }
                 ?: return false
             if (Build.VERSION.SDK_INT >= 29) {
-                values.clear(); values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                 contentResolver.update(uri, values, null, null)
             }
             true
-        } catch (_: Throwable) { false }
+        } catch (_: Throwable) {
+            false
+        }
     }
 
     private fun deleteSelected() {
-        val entries = selectedEntries(); if (entries.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("Delete ${entries.size} item(s)?")
+        val entries = selectedEntries()
+        if (entries.isEmpty()) return
+        val dlg = AlertDialog.Builder(this)
+            .setTitle("Delete ${entries.size} item(s)?")
             .setMessage("This permanently deletes them from the virtual gallery.")
             .setPositiveButton("Delete") { _, _ ->
+                LainSounds.play(this, "delete")
                 showLoading()
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) {
                         entries.forEach { BlackBoxMediaStore.delete(userId, it.privateUri, null, null) }
                     }
-                    selected.clear(); hideLoading(); loadMedia(true)
+                    selected.clear()
+                    hideLoading()
+                    loadMedia(true)
                 }
-            }.setNegativeButton("Cancel", null).show()
+            }
+            .setNegativeButton("Cancel", null)
+            .create()
+        dlg.setOnShowListener { OrionChrome.styleAlertDialog(dlg, isError = true) }
+        dlg.show()
     }
 
     private fun loadMedia(forceRescan: Boolean) {
@@ -222,6 +350,8 @@ class BlackBoxGalleryActivity : LoadingActivity() {
             if (forceRescan) hideLoading()
             all = entries
             selected.retainAll(entries.map { it.id }.toSet())
+            viewBinding.heroSubtitle.text =
+                "${BlackBoxGalleryUserPicker.subtitleForUser(userId)} · ${entries.size} item(s)"
             applyFilter()
         }
     }
@@ -237,9 +367,9 @@ class BlackBoxGalleryActivity : LoadingActivity() {
         val favs = GalleryFavorites.ids(this, userId)
         var list = all.filter { e ->
             (when (filter) { 1 -> !e.isVideo; 2 -> e.isVideo; 3 -> e.id in favs; else -> true }) &&
-            (album == null || e.bucketDisplayName == album) &&
-            (q.isEmpty() || (e.displayName?.lowercase()?.contains(q) == true) ||
-                (e.bucketDisplayName?.lowercase()?.contains(q) == true))
+                (album == null || e.bucketDisplayName == album) &&
+                (q.isEmpty() || (e.displayName?.lowercase()?.contains(q) == true) ||
+                    (e.bucketDisplayName?.lowercase()?.contains(q) == true))
         }
         list = when (sort) {
             1 -> list.sortedBy { it.dateAdded }

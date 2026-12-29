@@ -1,6 +1,5 @@
 package com.onebitmonochrome.blacksbbox.view.patch
 
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -15,13 +14,17 @@ import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButton
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.ui.MorphingLoaderView
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -34,12 +37,12 @@ import top.niunaijun.blackbox.core.patch.PatchStore
 
 /**
  * Patches Manager: central library for every downloaded/imported
- * patch and Morphe bundle. One download is stored here and reused
- * for any app from its Patch screen, no redownload. Discovery UI.
+ * patch and Morphe bundle. Styled in Orion Indigo & Acid Lime.
  */
 class PatchesManagerActivity : BaseActivity() {
 
     private lateinit var container: LinearLayout
+    private lateinit var cardsHolder: LinearLayout
     private var patches: List<PatchStore.PatchInfo> = emptyList()
     private var usage: Map<String, List<String>> = emptyMap()
     private var query: String = ""
@@ -58,11 +61,13 @@ class PatchesManagerActivity : BaseActivity() {
                         PatchStore.importToLibrary(input, name)
                     } ?: throw IllegalStateException("Unable to open file")
                 }
+                LainSounds.play(this@PatchesManagerActivity, "success")
                 toast("✓ Added to library: ${info.name}")
                 load()
             } catch (t: CancellationException) {
                 throw t
             } catch (t: Throwable) {
+                LainSounds.play(this@PatchesManagerActivity, "error")
                 toast("Import failed: ${t.message ?: ""}")
             }
         }
@@ -71,17 +76,28 @@ class PatchesManagerActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LainUi.apply(this)
-        window.statusBarColor = LainUi.BG
-        window.navigationBarColor = LainUi.BG
         container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = LainUi.screenBackground(this@PatchesManagerActivity)
-            setPadding(dp(16), dp(8), dp(16), dp(24))
+            setPadding(dp(16), dp(16), dp(16), dp(24))
         }
-        setContentView(ScrollView(this).apply {
-            background = LainUi.screenBackground(this@PatchesManagerActivity)
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false
             addView(container)
-        })
+        }
+        setContentView(
+            OrionChrome.wrapProgrammaticScreen(
+                activity = this,
+                title = "Patches Manager",
+                badgeText = "PATCH LIBRARY",
+                heroTitle = "Patch Library",
+                heroSubtitle = "Downloaded once, reused for every virtual app",
+                content = scroll,
+                topActions = arrayOf("↻" to {
+                    LainSounds.play(this, "tap")
+                    load()
+                })
+            )
+        )
         render()
         load()
     }
@@ -111,6 +127,7 @@ class PatchesManagerActivity : BaseActivity() {
             } catch (t: CancellationException) {
                 throw t
             } catch (t: Throwable) {
+                LainSounds.play(this@PatchesManagerActivity, "error")
                 toast("Load failed: ${t.message ?: ""}")
             }
             loading = false
@@ -139,38 +156,52 @@ class PatchesManagerActivity : BaseActivity() {
     }
 
     private fun render() {
+        LainUi.apply(this)
         container.removeAllViews()
-        container.addView(LainUi.topBar(this, "Patches Manager", { finish() }))
+
         val totalMb = patches.sumOf { it.sizeBytes } / 1024.0 / 1024.0
-        container.addView(
-            LainUi.headerCard(
-                this, "Patch Library",
-                "${patches.size} patch(es) · ${"%.1f".format(totalMb)} MB · " +
-                    "downloaded once, reused for every app"
-            )
-        )
-        container.addView(Button(this).apply {
+        val statsPill = TextView(this).apply {
+            text = "${patches.size} patch(es) · ${"%.1f".format(totalMb)} MB stored"
+            textSize = 12.5f
+            typeface = LainUi.monoFont(context)
+            setTextColor(LainUi.TEXT)
+            background = OrionChrome.orionCardDrawable(context, OrionChrome.CardRole.LIME_SOFT, 18)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+        }
+        container.addView(statsPill)
+
+        container.addView(MaterialButton(this).apply {
             text = "➕ Import patch / bundle to library"
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
             setOnClickListener {
+                LainSounds.play(this@PatchesManagerActivity, "tap")
                 importPatch.launch(arrayOf("application/zip", "text/plain", "*/*"))
             }
+            OrionChrome.stylePillButton(this, primaryLime = true)
         })
-        container.addView(Button(this).apply {
+        container.addView(MaterialButton(this).apply {
             text = "◎ Discovery — download patches to library"
-            setOnClickListener {
-                DiscoveryActivity.start(
-                    this@PatchesManagerActivity, 0, ""
-                )
-            }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(10) }
+            setOnClickListener {
+                LainSounds.play(this@PatchesManagerActivity, "navigation")
+                DiscoveryActivity.start(
+                    this@PatchesManagerActivity, 0, ""
+                )
+            }
+            OrionChrome.stylePillButton(this, primaryIndigo = true)
         })
+
         container.addView(EditText(this).apply {
             hint = "Search patches, apps, authors…"
             setText(query)
             setSelection(query.length)
+            OrionChrome.styleInput(this)
             addTextChangedListener(object : TextWatcher {
                 override fun afterTextChanged(s: Editable?) {
                     val next = s?.toString() ?: ""
@@ -191,39 +222,46 @@ class PatchesManagerActivity : BaseActivity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(12) }
         })
+
         val chips = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(12), 0, 0)
         }
         for (name in listOf("All", "Universal", "Morphe", "Patch files")) {
+            val selected = filter == name
             chips.addView(TextView(this).apply {
                 text = name
-                textSize = 14f
+                textSize = 13.5f
                 gravity = Gravity.CENTER
-                setTextColor(if (filter == name) Color.WHITE else LainUi.MUTED)
+                minimumHeight = dp(48)
+                typeface = LainUi.font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+                setTextColor(if (selected) Color.WHITE else LainUi.TEXT)
                 background = LainUi.round(
                     this@PatchesManagerActivity,
-                    if (filter == name) LainUi.BLUE else LainUi.PILL_BG, 20
+                    if (selected) LainUi.BLUE else LainUi.PILL_BG, 999
                 )
-                setPadding(dp(16), dp(9), dp(16), dp(9))
+                setPadding(dp(14), dp(8), dp(14), dp(8))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { rightMargin = dp(8) }
                 isClickable = true
-                setOnClickListener { filter = name; render() }
+                isFocusable = true
+                OrionChrome.wirePressAndSound(this, "tap")
+                setOnClickListener {
+                    filter = name
+                    render()
+                }
             })
         }
         container.addView(chips)
+
         cardsHolder = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
         container.addView(cardsHolder)
         renderCardsOnly()
-        LainUi.styleTree(this, container)
     }
-
-    private lateinit var cardsHolder: LinearLayout
 
     private fun renderCardsOnly() {
         if (!::cardsHolder.isInitialized) return
@@ -231,45 +269,61 @@ class PatchesManagerActivity : BaseActivity() {
         if (loading && patches.isEmpty()) {
             cardsHolder.addView(text("Loading library…", 14f, LainUi.MUTED, 16))
             cardsHolder.addView(
-                com.onebitmonochrome.blacksbbox.view.ui.MorphingLoaderView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        LainUi.dp(this@PatchesManagerActivity, 64),
-                        LainUi.dp(this@PatchesManagerActivity, 64))
-                        .apply { gravity = android.view.Gravity.CENTER_HORIZONTAL }
+                MorphingLoaderView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
+                        .apply { gravity = Gravity.CENTER_HORIZONTAL }
                 })
-            LainUi.styleTree(this, cardsHolder)
             return
         }
         val list = visible()
         if (list.isEmpty()) {
-            val card = LainUi.card(this)
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = OrionChrome.orionCardDrawable(this@PatchesManagerActivity, OrionChrome.CardRole.INDIGO_SOFT, 24)
+                setPadding(dp(18), dp(18), dp(18), dp(18))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(12) }
+            }
             card.addView(text(
                 if (patches.isEmpty())
                     "No patches yet.\nDownload from Discovery above, or " +
                         "import one here — it will be " +
                         "saved in this library for every app."
                 else "No patches match your search/filter.",
-                15f, LainUi.MUTED, 0
+                14.5f, LainUi.MUTED, 0
             ))
             cardsHolder.addView(card)
         }
-        for (info in list) cardsHolder.addView(patchCard(info))
-        LainUi.styleTree(this, cardsHolder)
+        list.forEachIndexed { index, info ->
+            cardsHolder.addView(patchCard(info, index))
+        }
     }
 
-    private fun patchCard(info: PatchStore.PatchInfo): LinearLayout {
-        val card = LainUi.card(this)
+    private fun patchCard(info: PatchStore.PatchInfo, index: Int): LinearLayout {
+        val role = if (index % 2 == 0) OrionChrome.CardRole.INDIGO_SOFT else OrionChrome.CardRole.SURFACE
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = OrionChrome.orionCardDrawable(this@PatchesManagerActivity, role, 24)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+            LainUi.enter(this, (index % 6) * 35L)
+        }
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         top.addView(TextView(this).apply {
             text = if (info.bundleFile.isNotEmpty()) "◎" else "✦"
-            textSize = 22f
+            textSize = 20f
             gravity = Gravity.CENTER
-            setTextColor(LainUi.MUTED)
-            background = LainUi.round(this@PatchesManagerActivity, LainUi.CARD_INNER, 24)
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+            setTextColor(LainUi.badgeFg(index))
+            background = LainUi.badge(this@PatchesManagerActivity, index)
+            layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
         })
         val texts = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -278,13 +332,13 @@ class PatchesManagerActivity : BaseActivity() {
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
             )
         }
-        texts.addView(text(info.name, 17f, LainUi.TEXT, 0, bold = true))
+        texts.addView(text(info.name, 16.5f, LainUi.TEXT, 0, bold = true))
         val used = usage[info.id].orEmpty()
         texts.addView(text(
             "${kind(info)} · ${sizeText(info.sizeBytes)}" +
                 if (used.isEmpty()) " · not added to any app"
                 else " · used by ${used.size} app(s)",
-            13f, LainUi.MUTED, 3
+            12.5f, LainUi.MUTED, 3
         ))
         top.addView(texts)
         card.addView(top)
@@ -295,40 +349,51 @@ class PatchesManagerActivity : BaseActivity() {
                 if (info.compatiblePackages.size > 4)
                     " +${info.compatiblePackages.size - 4} more" else ""
         }
-        card.addView(text(targets, 13f, LainUi.MUTED, 10))
+        card.addView(text(targets, 12.5f, LainUi.MUTED, 10))
         if (info.declaredPatches.isNotEmpty()) {
             card.addView(text(
                 "${info.declaredPatches.size} compiled patch(es) inside",
-                13f, LainUi.MUTED, 3
+                12.5f, LainUi.MUTED, 3
             ))
         }
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(12), 0, 0)
         }
-        row.addView(Button(this).apply {
+        row.addView(MaterialButton(this).apply {
             text = "Details"
             layoutParams = LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-            ).apply { rightMargin = dp(8) }
-            setOnClickListener { showDetails(info) }
+            ).apply { rightMargin = dp(6) }
+            setOnClickListener {
+                LainSounds.play(this@PatchesManagerActivity, "tap")
+                showDetails(info)
+            }
+            OrionChrome.stylePillButton(this)
         })
-        row.addView(Button(this).apply {
+        row.addView(MaterialButton(this).apply {
             text = "Update"
             layoutParams = LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-            ).apply { rightMargin = dp(8) }
+            ).apply { rightMargin = dp(6) }
             setOnClickListener {
+                LainSounds.play(this@PatchesManagerActivity, "tap")
                 toast("Pick the newer file — same name replaces this " +
                     "library copy and refreshes apps using it")
                 importPatch.launch(arrayOf("application/zip", "text/plain", "*/*"))
             }
+            OrionChrome.stylePillButton(this, primaryIndigo = true)
         })
-        row.addView(Button(this).apply {
+        row.addView(MaterialButton(this).apply {
             text = "Delete"
             layoutParams = LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
             )
-            setOnClickListener { confirmDelete(info) }
+            setOnClickListener {
+                LainSounds.play(this@PatchesManagerActivity, "tap")
+                confirmDelete(info)
+            }
+            OrionChrome.stylePillButton(this, danger = true)
         })
         card.addView(row)
         return card
@@ -344,7 +409,7 @@ class PatchesManagerActivity : BaseActivity() {
             if (note.isFile()) "\n\n" + note.readText().take(1200) else ""
         } catch (t: Throwable) { "" }
         val used = usage[info.id].orEmpty()
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(info.name)
             .setMessage(
                 "${kind(info)} · ${sizeText(info.sizeBytes)}\n" +
@@ -364,13 +429,16 @@ class PatchesManagerActivity : BaseActivity() {
                     (if (info.description.isEmpty()) ""
                     else "\n\n${info.description}") + source
             )
-            .setPositiveButton("Close", null)
+            .setPositiveButton("Close") { _, _ ->
+                LainSounds.play(this, "tap")
+            }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun confirmDelete(info: PatchStore.PatchInfo) {
         val used = usage[info.id].orEmpty()
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Delete '${info.name}'?")
             .setMessage(
                 "Removes it from the library" +
@@ -378,8 +446,11 @@ class PatchesManagerActivity : BaseActivity() {
                     else " and from ${used.size} app(s) using it:\n" +
                         used.joinToString("\n")
             )
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ ->
+                LainSounds.play(this, "tap")
+            }
             .setPositiveButton("Delete") { _, _ ->
+                LainSounds.play(this, "delete")
                 lifecycleScope.launch {
                     withContext(Dispatchers.IO) {
                         PatchStore.deleteLibrary(info.id)
@@ -389,6 +460,7 @@ class PatchesManagerActivity : BaseActivity() {
                 }
             }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun text(
@@ -398,7 +470,9 @@ class PatchesManagerActivity : BaseActivity() {
         text = value
         textSize = size
         setTextColor(color)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        typeface = LainUi.font(context)?.let {
+            if (bold) Typeface.create(it, Typeface.BOLD) else it
+        } ?: if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         setPadding(0, dp(topPad), 0, 0)
     }
 

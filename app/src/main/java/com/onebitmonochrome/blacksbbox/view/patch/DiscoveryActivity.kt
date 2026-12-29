@@ -1,18 +1,13 @@
 package com.onebitmonochrome.blacksbbox.view.patch
 
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
-import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Paint
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -21,8 +16,13 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButton
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.ui.MorphingLoaderView
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -33,11 +33,8 @@ import top.niunaijun.blackbox.core.patch.PatchRegistry
 import top.niunaijun.blackbox.core.xposed.VirtualRootManager
 
 /**
- * Discovery, matching the Patch Bundle Registry manager UI:
- * dark rounded cards, segmented Bundles/Apps pill, outlined
- * filter chips and search boxes, channel chips, bundle cards,
- * with live registry-loading and per-bundle download progress
- * (bar + percent + MB + cancel).
+ * Discovery: browse Morphe & ReVanced bundles and supported apps from
+ * the Patch Bundle Registry, inside Orion Hero + 32dp Rounded Sheet.
  */
 class DiscoveryActivity : BaseActivity() {
 
@@ -58,8 +55,7 @@ class DiscoveryActivity : BaseActivity() {
     private var packageQuery: String = ""
     private var bundleQuery: String = ""
 
-    // Live progress state (registry load or one bundle download).
-    private var progressKey: String = "" // "" none, "registry", else bundle key
+    private var progressKey: String = ""
     private var progressDone: Long = 0
     private var progressTotal: Long = -1
     private var progressBarRef: ProgressBar? = null
@@ -74,17 +70,40 @@ class DiscoveryActivity : BaseActivity() {
         LainUi.apply(this)
         userId = intent.getIntExtra(EXTRA_USER_ID, 0)
         packageName = intent.getStringExtra(EXTRA_PACKAGE) ?: ""
-        window.statusBarColor = BG
-        window.navigationBarColor = BG
+
         container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = LainUi.screenBackground(this@DiscoveryActivity)
-            setPadding(dp(16), dp(8), dp(16), dp(24))
+            setPadding(dp(16), dp(16), dp(16), dp(24))
         }
-        setContentView(ScrollView(this).apply {
-            background = LainUi.screenBackground(this@DiscoveryActivity)
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false
             addView(container)
-        })
+        }
+        setContentView(
+            OrionChrome.wrapProgrammaticScreen(
+                activity = this,
+                title = "Discovery",
+                badgeText = "REGISTRY",
+                heroTitle = "Discovery",
+                heroSubtitle = "Browse Morphe & ReVanced bundles and apps",
+                content = scroll,
+                topActions = arrayOf(
+                    "↻" to {
+                        LainSounds.play(this, "tap")
+                        load()
+                    },
+                    "⧩" to {
+                        LainSounds.play(this, "tap")
+                        filtersOpen = !filtersOpen
+                        render()
+                    },
+                    "◎" to {
+                        LainSounds.play(this, "navigation")
+                        openUrl(PatchRegistry.REGISTRY_URL)
+                    }
+                )
+            )
+        )
         render()
         load()
     }
@@ -148,10 +167,12 @@ class DiscoveryActivity : BaseActivity() {
                 }
                 bundles = fetched
                 status = "${fetched.size} bundle release(s) in registry"
+                LainSounds.play(this@DiscoveryActivity, "success")
             } catch (t: CancellationException) {
                 throw t
             } catch (t: Exception) {
                 status = "Registry failed: ${t.message ?: ""}"
+                LainSounds.play(this@DiscoveryActivity, "error")
             } finally {
                 busy = false
                 progressKey = ""
@@ -187,119 +208,75 @@ class DiscoveryActivity : BaseActivity() {
         return out
     }
 
-    // ---- UI construction -------------------------------------------
-
     private fun render() {
         if (!::container.isInitialized) return
-        // Preserve typed search text across re-renders.
+        LainUi.apply(this)
         container.removeAllViews()
         progressBarRef = null
         progressTextRef = null
-        container.addView(topBar())
-        container.addView(headerCard())
         container.addView(filterCard())
         if (progressKey == "registry") {
             container.addView(progressBlock("Loading registry…"))
         }
-        container.addView(text(status, 13f, MUTED, top = 14, bottom = 4))
+        container.addView(text(status, 12.5f, MUTED, top = 12, bottom = 4, mono = true))
         if (appsTab) renderApps() else renderBundles()
-    }
-
-    private fun topBar(): LinearLayout {
-        val bar = row()
-        bar.gravity = Gravity.CENTER_VERTICAL
-        bar.addView(icon("←") { finish() })
-        bar.addView(TextView(this).apply {
-            text = "Discovery"
-            textSize = 22f
-            setTextColor(TEXT)
-            layoutParams = LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-            )
-        })
-        bar.addView(icon("↻") { load() })
-        bar.addView(icon("⧩") {
-            filtersOpen = !filtersOpen; render()
-        })
-        bar.addView(icon("🔗") { openUrl(PatchRegistry.CATALOG_URL) })
-        bar.addView(icon("◎") { openUrl(PatchRegistry.REGISTRY_URL) })
-        return bar
     }
 
     private fun openUrl(url: String) {
         try {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (t: Exception) {
+            LainSounds.play(this, "error")
             Toast.makeText(this, url, Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun headerCard(): LinearLayout {
-        val card = card()
-        val inner = row()
-        inner.gravity = Gravity.CENTER_VERTICAL
-        inner.addView(GlobeView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
-            background = round(CARD_INNER, 28)
-        })
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), 0, 0, 0)
-        }
-        texts.addView(text("Discovery", 20f, TEXT, bold = true))
-        texts.addView(text(
-            "Browse patch bundles and supported apps from the " +
-                "Patch Bundle Registry.", 14f, MUTED, top = 4
-        ))
-        inner.addView(texts)
-        card.addView(inner)
-        return card
-    }
-
     private fun filterCard(): LinearLayout {
-        val card = card()
-        // Segmented Bundles / Apps pill + filter / collapse icons.
+        val card = card(OrionChrome.CardRole.INDIGO_SOFT, topMargin = 0)
         val segRow = row()
         segRow.gravity = Gravity.CENTER_VERTICAL
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = round(PILL_BG, 16)
-            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = LainUi.round(this@DiscoveryActivity, PILL_BG, 999)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
             layoutParams = LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
             )
         }
         pill.addView(segment("Bundles", !appsTab) {
-            appsTab = false; render()
+            LainSounds.play(this, "tap")
+            appsTab = false
+            render()
         })
         pill.addView(segment("Apps", appsTab) {
-            appsTab = true; render()
+            LainSounds.play(this, "tap")
+            appsTab = true
+            render()
         })
         segRow.addView(pill)
-        segRow.addView(icon("⧩") {
+        segRow.addView(icon("↺") {
+            LainSounds.play(this, "tap")
             sourceFilter = ""; typeFilter = ""; versionFilter = ""
             channel = "Latest"; render()
         })
         segRow.addView(icon(if (filtersOpen) "⌃" else "⌄") {
+            LainSounds.play(this, "tap")
             filtersOpen = !filtersOpen; render()
         })
         card.addView(segRow)
+
         if (packageName.isNotEmpty()) {
             val active = packageQuery == packageName && !appsTab
-            card.addView(TextView(this).apply {
+            card.addView(MaterialButton(this).apply {
                 text = if (active)
                     "✓ Showing patches for $packageName — tap to show all"
                 else "🔍 Patches for $packageName"
-                textSize = 15f
-                gravity = Gravity.CENTER
-                setTextColor(Color.WHITE)
-                background = round(BLUE, 12)
-                setPadding(dp(16), dp(13), dp(16), dp(13))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(14) }
+                ).apply { topMargin = dp(12) }
                 setOnClickListener {
+                    LainSounds.play(this@DiscoveryActivity, "tap")
                     if (active) {
                         packageQuery = ""
                     } else {
@@ -309,21 +286,24 @@ class DiscoveryActivity : BaseActivity() {
                     }
                     render()
                 }
+                OrionChrome.stylePillButton(this, primaryLime = active, primaryIndigo = !active)
             })
         }
         if (!filtersOpen) return card
 
         val filters = row()
-        filters.setPadding(0, dp(16), 0, 0)
-        filters.addView(chip(filterLabel("Source", sourceFilter), false) {
+        filters.setPadding(0, dp(12), 0, 0)
+        filters.addView(chip(filterLabel("Source", sourceFilter), sourceFilter.isNotEmpty()) {
+            LainSounds.play(this, "tap")
             pick("Source", listOf("") + bundles.map { it.sourceName }
                 .filter { it.isNotEmpty() }.distinct().sorted()) {
                 sourceFilter = it; render()
             }
         })
         filters.addView(chip(
-            filterLabel("Bundle type", typeFilter), false
+            filterLabel("Bundle type", typeFilter), typeFilter.isNotEmpty()
         ) {
+            LainSounds.play(this, "tap")
             pick("Bundle type",
                 listOf("", "morphe", "revanced", ".mpp", ".rvp")) {
                 typeFilter = it; render()
@@ -331,10 +311,11 @@ class DiscoveryActivity : BaseActivity() {
         })
         card.addView(filters)
         val filters2 = row()
-        filters2.setPadding(0, dp(10), 0, 0)
+        filters2.setPadding(0, dp(8), 0, 0)
         filters2.addView(chip(
-            filterLabel("Bundle version", versionFilter), false
+            filterLabel("Bundle version", versionFilter), versionFilter.isNotEmpty()
         ) {
+            LainSounds.play(this, "tap")
             pick("Bundle version", listOf("") + bundles.map { it.version }
                 .filter { it.isNotEmpty() }.distinct()) {
                 versionFilter = it; render()
@@ -343,20 +324,22 @@ class DiscoveryActivity : BaseActivity() {
         card.addView(filters2)
 
         card.addView(searchBox("Search packages", packageQuery) {
+            LainSounds.play(this, "tap")
             packageQuery = it; render()
         })
         card.addView(searchBox("Search bundles", bundleQuery) {
+            LainSounds.play(this, "tap")
             bundleQuery = it; load()
         })
 
         val channels = row()
-        channels.setPadding(0, dp(16), 0, 0)
+        channels.setPadding(0, dp(12), 0, 0)
         for (name in listOf("All", "Latest", "Release")) {
             channels.addView(channelChip(name))
         }
         card.addView(channels)
         val channels2 = row()
-        channels2.setPadding(0, dp(10), 0, 0)
+        channels2.setPadding(0, dp(8), 0, 0)
         channels2.addView(channelChip("Pre-release"))
         card.addView(channels2)
         return card
@@ -366,33 +349,44 @@ class DiscoveryActivity : BaseActivity() {
         label: String, selected: Boolean, onClick: () -> Unit
     ): TextView = TextView(this).apply {
         text = label
-        textSize = 16f
+        textSize = 15f
         gravity = Gravity.CENTER
+        minimumHeight = dp(48)
+        typeface = LainUi.font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
         setTextColor(if (selected) Color.WHITE else MUTED)
-        background = round(if (selected) PILL_SEL else PILL_BG, 999)
-        setPadding(dp(8), dp(13), dp(8), dp(13))
+        background = LainUi.round(this@DiscoveryActivity, if (selected) PILL_SEL else Color.TRANSPARENT, 999)
+        setPadding(dp(8), dp(10), dp(8), dp(10))
         layoutParams = LinearLayout.LayoutParams(
             0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
         )
+        OrionChrome.wirePressAndSound(this, "tap")
         setOnClickListener { onClick() }
     }
 
     private fun channelChip(name: String): TextView =
         chip(if (channel == name) "✓ $name" else name,
-            channel == name) { channel = name; render() }
+            channel == name) {
+            LainSounds.play(this, "tap")
+            channel = name
+            render()
+        }
 
     private fun chip(
         label: String, selected: Boolean, onClick: () -> Unit
     ): TextView = TextView(this).apply {
         text = label
-        textSize = 15f
-        setTextColor(if (selected) Color.WHITE else MUTED)
-        background = round(if (selected) BLUE else PILL_BG, 999)
-        setPadding(dp(18), dp(11), dp(18), dp(11))
+        textSize = 13.5f
+        gravity = Gravity.CENTER
+        minimumHeight = dp(48)
+        typeface = LainUi.font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+        setTextColor(if (selected) LainUi.ON_LIME else TEXT)
+        background = LainUi.round(this@DiscoveryActivity, if (selected) LainUi.LIME else PILL_BG, 999)
+        setPadding(dp(16), dp(8), dp(16), dp(8))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { marginEnd = dp(10) }
+        ).apply { marginEnd = dp(8) }
+        OrionChrome.wirePressAndSound(this, "tap")
         setOnClickListener { onClick() }
     }
 
@@ -401,16 +395,16 @@ class DiscoveryActivity : BaseActivity() {
     ): LinearLayout {
         val box = row()
         box.gravity = Gravity.CENTER_VERTICAL
-        box.background = round(PILL_BG, 999)
-        box.setPadding(dp(16), dp(4), dp(12), dp(4))
+        box.background = OrionChrome.orionCardDrawable(this, OrionChrome.CardRole.SURFACE, 999)
+        box.setPadding(dp(16), dp(2), dp(12), dp(2))
         box.layoutParams = LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, dp(62)
-        ).apply { topMargin = dp(16) }
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(52)
+        ).apply { topMargin = dp(10) }
         box.addView(TextView(this).apply {
             text = "⌕"
-            textSize = 22f
+            textSize = 20f
             setTextColor(MUTED)
-            setPadding(0, 0, dp(12), 0)
+            setPadding(0, 0, dp(10), 0)
         })
         val input = EditText(this).apply {
             hint = hintText
@@ -418,7 +412,8 @@ class DiscoveryActivity : BaseActivity() {
             setSingleLine(true)
             setTextColor(TEXT)
             setHintTextColor(MUTED)
-            textSize = 16f
+            typeface = LainUi.font(context)
+            textSize = 15f
             background = null
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
@@ -446,12 +441,9 @@ class DiscoveryActivity : BaseActivity() {
     }
 
     private fun progressBlock(title: String): LinearLayout {
-        val block = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(14), 0, 0)
-        }
+        val block = card(OrionChrome.CardRole.LIME_SOFT)
         block.addView(
-            com.onebitmonochrome.blacksbbox.view.ui.MorphingLoaderView(this).apply {
+            MorphingLoaderView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
                     .apply { gravity = Gravity.CENTER_HORIZONTAL }
             })
@@ -461,10 +453,11 @@ class DiscoveryActivity : BaseActivity() {
         ).apply {
             max = 100
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(8)
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(10)
             )
         }
-        val label = text("", 13f, MUTED, top = 6)
+        LainUi.styleTree(this, bar)
+        val label = text("", 12.5f, MUTED, top = 6, mono = true)
         progressBarRef = bar
         progressTextRef = label
         applyProgress(bar, label)
@@ -476,6 +469,7 @@ class DiscoveryActivity : BaseActivity() {
         )
         bottom.addView(label)
         bottom.addView(chip("Cancel", false) {
+            LainSounds.play(this, "delete")
             cancelDownload.set(true)
             status = "Cancelling…"
         })
@@ -490,13 +484,15 @@ class DiscoveryActivity : BaseActivity() {
         if (apps.isEmpty() && !busy) {
             container.addView(text("No supported apps match.", 14f, MUTED))
         }
-        for ((pkg, count) in apps) {
-            val card = card()
-            card.addView(text(pkg, 16f, TEXT, bold = true))
+        apps.forEachIndexed { idx, (pkg, count) ->
+            val card = card(if (idx % 2 == 0) OrionChrome.CardRole.INDIGO_SOFT else OrionChrome.CardRole.SURFACE)
+            card.addView(text(pkg, 15.5f, TEXT, bold = true, mono = true))
             card.addView(text(
                 "$count bundle release(s)", 13f, MUTED, top = 4
             ))
+            OrionChrome.wirePressAndSound(card, "tap")
             card.setOnClickListener {
+                LainSounds.play(this, "tap")
                 packageQuery = pkg
                 appsTab = false
                 render()
@@ -517,8 +513,15 @@ class DiscoveryActivity : BaseActivity() {
                 14f, MUTED
             ))
         }
-        for (bundle in results) {
-            val card = card()
+        results.forEachIndexed { idx, bundle ->
+            val key = bundleKey(bundle)
+            val alreadyAdded = key in importedKeys
+            val role = when {
+                alreadyAdded -> OrionChrome.CardRole.LIME_SOFT
+                idx % 2 == 0 -> OrionChrome.CardRole.INDIGO_SOFT
+                else -> OrionChrome.CardRole.SURFACE
+            }
+            val card = card(role)
             val head = row()
             head.gravity = Gravity.CENTER_VERTICAL
             head.addView(TextView(this).apply {
@@ -526,28 +529,28 @@ class DiscoveryActivity : BaseActivity() {
                     ?.uppercase() ?: "B"
                 textSize = 18f
                 gravity = Gravity.CENTER
-                setTextColor(TEXT)
-                background = round(CARD_INNER, 26)
-                layoutParams = LinearLayout.LayoutParams(dp(52), dp(52))
+                typeface = LainUi.font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+                setTextColor(LainUi.badgeFg(idx))
+                background = LainUi.badge(this@DiscoveryActivity, idx)
+                layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
             })
             val titles = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(14), 0, 0, 0)
             }
-            titles.addView(text(bundle.title(), 17f, TEXT, bold = true))
+            titles.addView(text(bundle.title(), 16.5f, TEXT, bold = true))
             titles.addView(text(
                 bundle.subtitle(), 12f, MUTED, top = 4
             ))
             head.addView(titles)
             card.addView(head)
-            val downloading = progressKey == bundleKey(bundle)
+            val downloading = progressKey == key
             if (downloading) {
                 card.addView(progressBlock(
                     "Downloading ${bundle.fileName()}…"
                 ))
             } else {
-                val alreadyAdded = bundleKey(bundle) in importedKeys
-                val button = TextView(this).apply {
+                val button = MaterialButton(this).apply {
                     text = if (alreadyAdded)
                         if (packageName.isEmpty())
                             "✓ Added to library"
@@ -555,19 +558,22 @@ class DiscoveryActivity : BaseActivity() {
                     else if (packageName.isEmpty())
                         "Download to library"
                     else "Download + import"
-                    textSize = 15f
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
-                    background = round(BLUE, 12)
-                    setPadding(dp(16), dp(13), dp(16), dp(13))
                     layoutParams = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT
-                    ).apply { topMargin = dp(14) }
+                    ).apply { topMargin = dp(12) }
                     isEnabled = !busy && !alreadyAdded
-                    alpha = if (busy || alreadyAdded) 0.6f else 1f
-                    setOnClickListener { confirmImport(bundle) }
+                    alpha = if (busy || alreadyAdded) 0.65f else 1f
+                    setOnClickListener {
+                        LainSounds.play(this@DiscoveryActivity, "tap")
+                        confirmImport(bundle)
+                    }
                 }
+                OrionChrome.stylePillButton(
+                    button,
+                    primaryLime = alreadyAdded,
+                    primaryIndigo = !alreadyAdded
+                )
                 card.addView(button)
             }
             container.addView(card)
@@ -582,7 +588,7 @@ class DiscoveryActivity : BaseActivity() {
             importBundle(bundle)
             return
         }
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(bundle.title())
             .setMessage(
                 "Registry lists this bundle for " +
@@ -590,10 +596,14 @@ class DiscoveryActivity : BaseActivity() {
                     ", not $packageName. Import anyway?"
             )
             .setPositiveButton("Import anyway") { _, _ ->
+                LainSounds.play(this, "tap")
                 importBundle(bundle)
             }
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(android.R.string.cancel) { _, _ ->
+                LainSounds.play(this, "tap")
+            }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun importBundle(bundle: PatchRegistry.Bundle) {
@@ -608,8 +618,6 @@ class DiscoveryActivity : BaseActivity() {
             try {
                 val info = withContext(Dispatchers.IO) {
                     val imported = if (packageName.isEmpty()) {
-                        // From Patches Manager: library only, reused
-                        // for any app later without redownloading.
                         PatchRegistry.downloadToLibrary(
                             bundle,
                             { done, total ->
@@ -643,11 +651,12 @@ class DiscoveryActivity : BaseActivity() {
                     "✓ Added to library: ${info.name}"
                 else "✓ Added to patch list: ${info.name} " +
                     "(${info.ruleCount} rule(s), enabled)"
+                LainSounds.play(this@DiscoveryActivity, "success")
                 if (!isFinishing && !isDestroyed) {
                     Toast.makeText(
                         this@DiscoveryActivity, status, Toast.LENGTH_LONG
                     ).show()
-                    AlertDialog.Builder(this@DiscoveryActivity)
+                    val dialog = AlertDialog.Builder(this@DiscoveryActivity)
                         .setTitle("✓ Patch added")
                         .setMessage(
                             if (packageName.isEmpty())
@@ -661,16 +670,21 @@ class DiscoveryActivity : BaseActivity() {
                                 "the Patch screen to apply it."
                         )
                         .setPositiveButton(if (packageName.isEmpty()) "View library" else "View patches") { _, _ ->
+                            LainSounds.play(this@DiscoveryActivity, "navigation")
                             finish()
                         }
-                        .setNegativeButton("Stay in Discovery", null)
+                        .setNegativeButton("Stay in Discovery") { _, _ ->
+                            LainSounds.play(this@DiscoveryActivity, "tap")
+                        }
                         .show()
+                    OrionChrome.styleAlertDialog(dialog)
                 }
             } catch (t: CancellationException) {
                 throw t
             } catch (t: Throwable) {
                 status = "Import failed: " +
                     (t.message ?: t.javaClass.simpleName)
+                LainSounds.play(this@DiscoveryActivity, "error")
                 if (!isFinishing && !isDestroyed) {
                     Toast.makeText(
                         this@DiscoveryActivity, status, Toast.LENGTH_LONG
@@ -691,23 +705,30 @@ class DiscoveryActivity : BaseActivity() {
     ) {
         val labels = options.map { if (it.isEmpty()) "All" else it }
             .toTypedArray()
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle(title)
-            .setItems(labels) { _, which -> onPick(options[which]) }
+            .setItems(labels) { _, which ->
+                LainSounds.play(this, "tap")
+                onPick(options[which])
+            }
             .show()
+        OrionChrome.styleAlertDialog(dialog)
     }
 
     private fun filterLabel(name: String, value: String): String =
         if (value.isEmpty()) name else "$name: $value"
 
-    private fun card(): LinearLayout = LinearLayout(this).apply {
+    private fun card(
+        role: OrionChrome.CardRole = OrionChrome.CardRole.INDIGO_SOFT,
+        topMargin: Int = 12
+    ): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = LainUi.blobCard(this@DiscoveryActivity, 2)
-        setPadding(dp(20), dp(20), dp(20), dp(20))
+        background = OrionChrome.orionCardDrawable(this@DiscoveryActivity, role, 24)
+        setPadding(dp(16), dp(16), dp(16), dp(16))
         layoutParams = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT
-        ).apply { topMargin = dp(16) }
+        ).apply { this.topMargin = dp(topMargin) }
     }
 
     private fun row(): LinearLayout = LinearLayout(this).apply {
@@ -721,10 +742,17 @@ class DiscoveryActivity : BaseActivity() {
     private fun icon(glyph: String, onClick: () -> Unit): TextView =
         TextView(this).apply {
             text = glyph
-            textSize = 20f
+            textSize = 18f
             gravity = Gravity.CENTER
             setTextColor(TEXT)
-            layoutParams = LinearLayout.LayoutParams(dp(46), dp(52))
+            typeface = LainUi.font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            background = LainUi.round(this@DiscoveryActivity, LainUi.CARD, 999)
+            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply {
+                marginStart = dp(6)
+            }
+            isClickable = true
+            isFocusable = true
+            OrionChrome.wirePressAndSound(this, "tap")
             setOnClickListener { onClick() }
         }
 
@@ -734,67 +762,28 @@ class DiscoveryActivity : BaseActivity() {
         color: Int,
         top: Int = 0,
         bottom: Int = 0,
-        bold: Boolean = false
+        bold: Boolean = false,
+        mono: Boolean = false
     ): TextView = TextView(this).apply {
         text = value
         textSize = size
         setTextColor(color)
-        if (bold) setTypeface(typeface, Typeface.BOLD)
+        typeface = (if (mono) LainUi.monoFont(context) else LainUi.font(context))?.let {
+            if (bold) Typeface.create(it, Typeface.BOLD) else it
+        } ?: if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
         setPadding(0, dp(top), 0, dp(bottom))
     }
-
-    private fun round(color: Int, radiusDp: Int): GradientDrawable =
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(radiusDp).toFloat()
-            setColor(color)
-        }
-
-    private fun outline(radiusDp: Int): GradientDrawable =
-        GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(radiusDp).toFloat()
-            setColor(Color.TRANSPARENT)
-            setStroke(dp(1), STROKE)
-        }
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    /** Globe glyph drawn, not emoji: circle + meridians. */
-    private class GlobeView(context: Context) : View(context) {
-        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = LainUi.MUTED
-            style = Paint.Style.STROKE
-            strokeWidth = 3f
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            super.onDraw(canvas)
-            val cx = width / 2f
-            val cy = height / 2f
-            val r = minOf(width, height) / 2f - 14f
-            canvas.drawCircle(cx, cy, r, paint)
-            canvas.drawLine(cx - r, cy, cx + r, cy, paint)
-            canvas.drawOval(
-                cx - r * 0.45f, cy - r, cx + r * 0.45f, cy + r, paint
-            )
-            canvas.drawLine(cx, cy - r, cx, cy + r, paint)
-        }
-    }
-
     companion object {
         private const val EXTRA_USER_ID = "userID"
         private const val EXTRA_PACKAGE = "packageName"
-        private val BG: Int get() = LainUi.BG
-        private val CARD: Int get() = LainUi.CARD
-        private val CARD_INNER: Int get() = LainUi.CARD_INNER
         private val PILL_BG: Int get() = LainUi.PILL_BG
         private val PILL_SEL: Int get() = LainUi.PILL_SEL
-        private val STROKE: Int get() = LainUi.STROKE
         private val TEXT: Int get() = LainUi.TEXT
         private val MUTED: Int get() = LainUi.MUTED
-        private val BLUE: Int get() = LainUi.BLUE
 
         fun start(context: Context, userId: Int, packageName: String) {
             context.startActivity(

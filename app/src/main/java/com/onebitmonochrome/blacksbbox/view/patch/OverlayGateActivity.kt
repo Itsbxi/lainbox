@@ -1,28 +1,30 @@
 package com.onebitmonochrome.blacksbbox.view.patch
 
-import android.app.AlertDialog
 import android.app.NotificationManager
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
 import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.ui.MorphingLoaderView
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.core.patch.PatchEngineUpdater
 import kotlin.math.abs
 
 /**
- * Overlay launch-gate popup. A cloned app with overlay patches
- * does not launch until its overlay build is finished: tapping
- * it (any launch path) opens this instead, with live progress.
- * When the build finishes the popup switches to Launch now; if
- * the user closed it, completion reopens it (singleTop) plus a
- * notification. Failure offers Retry, never a silent unpatched
- * launch.
+ * Overlay launch-gate popup styled with Orion Electric Indigo & Acid Lime card chrome.
  */
 class OverlayGateActivity : BaseActivity() {
 
@@ -30,6 +32,7 @@ class OverlayGateActivity : BaseActivity() {
     private var userId: Int = 0
     private var dialog: AlertDialog? = null
     private var messageView: TextView? = null
+    private var percentBadge: TextView? = null
     private var progressBar: ProgressBar? = null
     private var state: String = "building"
     private var cachedLabel: String? = null
@@ -40,10 +43,6 @@ class OverlayGateActivity : BaseActivity() {
         override fun run() {
             if (isFinishing || isDestroyed) return
             updateProgress()
-            // Poll the real gate state every tick (guarded so
-            // checks never stack): the old every-~3s check plus
-            // ignoring terminal progress left the popup stuck
-            // at "100% · Overlay build complete" (build-148).
             if (state == "building") checkState()
             handler.postDelayed(this, 750L)
         }
@@ -80,14 +79,12 @@ class OverlayGateActivity : BaseActivity() {
         try {
             LainSounds.play(
                 this,
-                if (state == "ready") "success" else "error"
+                if (state == "ready") "success" else if (state == "failed") "error" else "tap"
             )
         } catch (_: Throwable) {
         }
         handler.removeCallbacks(poll)
         if (state == "building") {
-            // Bypass path (guest bind) opens us without a build
-            // started yet; normal launch path already started it.
             ensureBuild()
             handler.post(poll)
         }
@@ -96,11 +93,11 @@ class OverlayGateActivity : BaseActivity() {
     private fun appLabel(): String {
         cachedLabel?.let { return it }
         val label = try {
-        val info = BlackBoxCore.getBPackageManager()
-            .getApplicationInfo(pkg, 0, userId)
-        if (info != null) {
-            packageManager.getApplicationLabel(info).toString()
-        } else pkg
+            val info = BlackBoxCore.getBPackageManager()
+                .getApplicationInfo(pkg, 0, userId)
+            if (info != null) {
+                packageManager.getApplicationLabel(info).toString()
+            } else pkg
         } catch (_: Throwable) {
             pkg
         }
@@ -113,49 +110,138 @@ class OverlayGateActivity : BaseActivity() {
 
     private fun showDialog() {
         dialog?.dismiss()
+        LainUi.apply(this)
         val label = appLabel()
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(4))
+            setPadding(dp(20), dp(20), dp(20), dp(8))
         }
-        messageView = TextView(this).apply {
-            textSize = 15f
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = LainUi.heroDrawable(this@OverlayGateActivity)
+            setPadding(dp(16), dp(14), dp(16), dp(14))
         }
-        progressBar = ProgressBar(
+        val heroTexts = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val badgeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        badgeRow.addView(TextView(this).apply {
+            text = when (state) {
+                "ready" -> "READY"
+                "failed" -> "FAILED"
+                else -> "OVERLAY GATE"
+            }
+            textSize = 10.5f
+            letterSpacing = 0.06f
+            typeface = LainUi.monoFont(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setTextColor(if (state == "failed") Color.WHITE else LainUi.ON_LIME)
+            background = LainUi.round(
+                context,
+                if (state == "failed") Color.rgb(186, 26, 26) else LainUi.LIME,
+                999
+            )
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+        })
+        val pct = TextView(this).apply {
+            text = if (state == "ready") "100%" else if (state == "failed") "ERR" else "0%"
+            textSize = 10.5f
+            typeface = LainUi.monoFont(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            background = LainUi.round(context, Color.argb(65, 255, 255, 255), 999)
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginStart = dp(8) }
+        }
+        percentBadge = pct
+        badgeRow.addView(pct)
+        heroTexts.addView(badgeRow)
+        heroTexts.addView(TextView(this).apply {
+            text = when (state) {
+                "ready" -> "Overlay finished"
+                "failed" -> "Overlay build failed"
+                else -> "Building overlay…"
+            }
+            textSize = 19f
+            setTextColor(Color.WHITE)
+            typeface = LainUi.font(context)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+            setPadding(0, dp(8), 0, 0)
+        })
+        hero.addView(heroTexts)
+        if (state == "building") {
+            hero.addView(MorphingLoaderView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+                    marginStart = dp(8)
+                }
+            })
+        }
+        layout.addView(hero)
+
+        val msg = TextView(this).apply {
+            textSize = 14.5f
+            setTextColor(LainUi.TEXT)
+            typeface = LainUi.font(context)
+            background = OrionChrome.orionCardDrawable(
+                context,
+                if (state == "ready") OrionChrome.CardRole.LIME_SOFT else OrionChrome.CardRole.INDIGO_SOFT,
+                18
+            )
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        messageView = msg
+        layout.addView(msg)
+
+        val bar = ProgressBar(
             this, null, android.R.attr.progressBarStyleHorizontal
         ).apply {
             max = 100
             isIndeterminate = false
+            progressTintList = ColorStateList.valueOf(LainUi.BLUE)
+            progressBackgroundTintList = ColorStateList.valueOf(LainUi.CARD_INNER)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(10)
+            ).apply { topMargin = dp(12) }
         }
-        layout.addView(messageView)
-        layout.addView(progressBar)
+        progressBar = bar
+        layout.addView(bar)
+
         val builder = AlertDialog.Builder(this)
-            .setTitle(
-                when (state) {
-                    "ready" -> "Overlay finished"
-                    "failed" -> "Overlay build failed"
-                    else -> "Building overlay…"
-                }
-            )
             .setView(layout)
             .setCancelable(false)
         when (state) {
             "ready" -> {
-                messageView?.text =
-                    "$label is patched and ready to launch."
+                messageView?.text = "$label is patched and ready to launch."
                 progressBar?.progress = 100
                 builder.setPositiveButton("▶ Launch now") { _, _ ->
+                    LainSounds.play(this, "launch")
                     launchNow()
                 }
-                builder.setNegativeButton("Close") { _, _ -> finish() }
+                builder.setNegativeButton("Close") { _, _ ->
+                    LainSounds.play(this, "tap")
+                    finish()
+                }
             }
             "failed" -> {
                 messageView?.text =
                     "The overlay for $label didn't finish, so it " +
                         "can't open yet. Check the Patch screen log, " +
                         "then retry."
-                progressBar?.visibility = android.view.View.GONE
+                progressBar?.visibility = View.GONE
                 builder.setPositiveButton("Retry build") { _, _ ->
+                    LainSounds.play(this, "tap")
                     state = "building"
                     doneSeenAt = 0L
                     showDialog()
@@ -163,15 +249,22 @@ class OverlayGateActivity : BaseActivity() {
                     handler.removeCallbacks(poll)
                     handler.post(poll)
                 }
-                builder.setNegativeButton("Close") { _, _ -> finish() }
+                builder.setNegativeButton("Close") { _, _ ->
+                    LainSounds.play(this, "tap")
+                    finish()
+                }
             }
             else -> {
                 messageView?.text =
                     "$label can't open yet — its overlay is still " +
                         "building. It will be ready to launch when " +
                         "this reaches 100%."
-                builder.setNegativeButton("Close") { _, _ -> finish() }
+                builder.setNegativeButton("Close") { _, _ ->
+                    LainSounds.play(this, "tap")
+                    finish()
+                }
                 builder.setNeutralButton("Cancel build") { _, _ ->
+                    LainSounds.play(this, "delete")
                     try {
                         PatchEngineUpdater.engine(this)
                             .requestCancelBuild()
@@ -180,8 +273,10 @@ class OverlayGateActivity : BaseActivity() {
                 }
             }
         }
-        dialog = builder.create()
-        dialog?.show()
+        val dlg = builder.create()
+        dialog = dlg
+        dlg.show()
+        OrionChrome.styleAlertDialog(dlg, isError = state == "failed")
         if (state == "building") updateProgress()
     }
 
@@ -191,16 +286,11 @@ class OverlayGateActivity : BaseActivity() {
             val progress = PatchEngineUpdater.engine(this)
                 .overlayGateProgress(userId, pkg)
             progressBar?.progress = progress.percent
+            percentBadge?.text = "${progress.percent}%"
             val phase = progress.phase.ifEmpty { "Building overlay" }
             messageView?.text =
                 "${appLabel()} can't open yet — overlay " +
                     "${progress.percent}% · $phase"
-            // Terminal progress is authoritative: never sit on
-            // "100% · complete" in the building dialog. Confirm
-            // with a state check first; if the gate still says
-            // building after a short grace (stale registration),
-            // switch to finished anyway — Launch now re-runs
-            // the gate, so it can never launch unpatched.
             when (progress.state) {
                 "done" -> {
                     if (doneSeenAt == 0L) {

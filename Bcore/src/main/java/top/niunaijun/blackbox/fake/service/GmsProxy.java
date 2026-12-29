@@ -34,7 +34,7 @@ public class GmsProxy extends BinderInvocationStub {
     protected Object getWho() {
         IBinder binder = BRServiceManager.get().getService("gms");
         if (binder == null) {
-            Slog.e(TAG, "Failed to get gms service binder");
+            Slog.d(TAG, "Host gms service binder not registered; skipping GmsProxy");
             return null;
         }
         try {
@@ -45,11 +45,14 @@ public class GmsProxy extends BinderInvocationStub {
                 Slog.d(TAG, "Successfully obtained IGmsServiceBroker interface");
                 return iface;
             } else {
-                Slog.e(TAG, "Reflection succeeded but returned null interface");
+                Slog.w(TAG, "IGmsServiceBroker reflection returned null interface");
                 return null;
             }
+        } catch (ClassNotFoundException e) {
+            Slog.d(TAG, "IGmsServiceBroker stub not on host classpath; skipping GmsProxy");
+            return null;
         } catch (Exception e) {
-            Slog.e(TAG, "Failed to get IGmsServiceBroker interface", e);
+            Slog.w(TAG, "Failed to get IGmsServiceBroker interface", e);
             return null;
         }
     }

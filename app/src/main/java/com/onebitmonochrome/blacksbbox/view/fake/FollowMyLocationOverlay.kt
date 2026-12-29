@@ -1,15 +1,20 @@
 package com.onebitmonochrome.blacksbbox.view.fake
 
-
 import android.app.Activity
 import android.os.Bundle
+import android.view.MenuItem
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.preference.PreferenceManager
-import android.view.MenuItem
 import com.onebitmonochrome.blacksbbox.R
+import com.onebitmonochrome.blacksbbox.databinding.ActivityOsmdroidBinding
+import com.onebitmonochrome.blacksbbox.util.LainSounds
+import com.onebitmonochrome.blacksbbox.util.inflate
+import com.onebitmonochrome.blacksbbox.util.toast
+import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
+import java.util.Locale
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -17,13 +22,8 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
 import top.niunaijun.blackbox.entity.location.BLocation
-import com.onebitmonochrome.blacksbbox.databinding.ActivityOsmdroidBinding
-import com.onebitmonochrome.blacksbbox.util.inflate
-import com.onebitmonochrome.blacksbbox.util.toast
 
-
-
-class FollowMyLocationOverlay : com.onebitmonochrome.blacksbbox.view.base.BaseActivity() {
+class FollowMyLocationOverlay : BaseActivity() {
     val TAG: String = "FollowMyLocationOverlay"
 
     private val REQUEST_PERMISSIONS_REQUEST_CODE = 1
@@ -35,31 +35,34 @@ class FollowMyLocationOverlay : com.onebitmonochrome.blacksbbox.view.base.BaseAc
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        
-
-        
-        
         Configuration.getInstance().load(this, PreferenceManager.getDefaultSharedPreferences(this))
-        
-        
-        
-        
-        
-        
 
-        
         setContentView(binding.root)
-        setSupportActionBar(binding.toolbar)
-        supportActionBar?.setDisplayHomeAsUpEnabled(true)
-        binding.toolbar.inflateMenu(R.menu.menu_fake_location_pick)
-        binding.toolbar.setOnMenuItemClickListener { item ->
+        val toolbar = binding.toolbarLayout.toolbar
+        initToolbar(toolbar, R.string.fake_location_pick, true)
+        toolbar.inflateMenu(R.menu.menu_fake_location_pick)
+        toolbar.setOnMenuItemClickListener { item ->
             if (item.itemId == R.id.action_done) {
                 finishWithResult(startPoint)
                 true
             } else {
                 false
             }
+        }
+
+        OrionChrome.applyHeroAndSheet(
+            root = binding.mapRoot,
+            toolbar = toolbar,
+            heroCard = binding.heroCard,
+            heroBadge = binding.heroBadge,
+            heroTitle = binding.heroTitle,
+            heroSubtitle = binding.heroSubtitle,
+            sheetCard = binding.mapSheet,
+            applyBottomInsetTo = binding.mapSheet
+        )
+        OrionChrome.stylePillButton(binding.applyLocationBtn, primaryLime = true)
+        binding.applyLocationBtn.setOnClickListener {
+            finishWithResult(startPoint)
         }
 
         val location: BLocation? = intent.getParcelableExtra("location")
@@ -70,7 +73,7 @@ class FollowMyLocationOverlay : com.onebitmonochrome.blacksbbox.view.base.BaseAc
         } else {
             GeoPoint(location.latitude, location.longitude)
         }
-
+        updateCoordSubtitle(startPoint)
 
         val startMarker = Marker(binding.map)
         startMarker.position = startPoint
@@ -79,11 +82,13 @@ class FollowMyLocationOverlay : com.onebitmonochrome.blacksbbox.view.base.BaseAc
         binding.map.overlays.add(startMarker)
         val mReceive: MapEventsReceiver = object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
+                LainSounds.play(this@FollowMyLocationOverlay, "tap")
                 startPoint = p
                 startMarker.position = p
                 startMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                 binding.map.overlays.add(startMarker)
-                toast(p.latitude.toString() + " - " + p.longitude)
+                updateCoordSubtitle(p)
+                toast(String.format(Locale.US, "%.5f - %.5f", p.latitude, p.longitude))
                 return false
             }
 
@@ -108,6 +113,15 @@ class FollowMyLocationOverlay : com.onebitmonochrome.blacksbbox.view.base.BaseAc
         )
     }
 
+    private fun updateCoordSubtitle(p: GeoPoint) {
+        binding.heroSubtitle.text = String.format(
+            Locale.US,
+            "Pin: %.5f, %.5f",
+            p.latitude,
+            p.longitude
+        )
+    }
+
     override fun onBackPressed() {
         finishWithResult(startPoint)
     }
@@ -123,20 +137,12 @@ class FollowMyLocationOverlay : com.onebitmonochrome.blacksbbox.view.base.BaseAc
 
     override fun onResume() {
         super.onResume()
-        
-        
-        
-        
-        binding.map.onResume() 
+        binding.map.onResume()
     }
 
     override fun onPause() {
         super.onPause()
-        
-        
-        
-        
-        binding.map.onPause()  
+        binding.map.onPause()
     }
 
     override fun onRequestPermissionsResult(
@@ -160,6 +166,7 @@ class FollowMyLocationOverlay : com.onebitmonochrome.blacksbbox.view.base.BaseAc
     }
 
     private fun finishWithResult(geoPoint: GeoPoint) {
+        LainSounds.play(this, "success")
         val result = android.content.Intent()
         result.putExtra("latitude", geoPoint.latitude)
         result.putExtra("longitude", geoPoint.longitude)
@@ -171,5 +178,4 @@ class FollowMyLocationOverlay : com.onebitmonochrome.blacksbbox.view.base.BaseAc
         }
         finish()
     }
-
 }

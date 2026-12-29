@@ -25,7 +25,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.onebitmonochrome.blacksbbox.util.Motion
 import com.onebitmonochrome.blacksbbox.util.Motion.fadeSlideIn
 import cbfg.rvadapter.RVAdapter
-import com.afollestad.materialdialogs.MaterialDialog
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.core.env.SamsungHealthCompat
 import top.niunaijun.blackbox.core.xposed.ModuleManager
@@ -487,26 +486,49 @@ class AppsFragment : Fragment() {
             setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant))
         })
 
+        val ctx = requireContext()
+        com.onebitmonochrome.blacksbbox.view.patch.LainUi.apply(ctx)
         val sheet = BottomSheetDialog(
-            requireContext(), R.style.ThemeOverlay_BlackBox_BottomSheet
+            ctx, R.style.ThemeOverlay_BlackBox_BottomSheet
+        )
+        container.background = com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.orionCardDrawable(
+            ctx, com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.SURFACE, 28
         )
         for (i in 0 until menu.size()) {
             val item = menu.getItem(i)
             if (!item.isVisible) continue
-            val row = TextView(requireContext()).apply {
+            val isDanger = item.itemId == R.id.app_remove || item.itemId == R.id.app_clear
+            val role = when {
+                item.itemId == R.id.app_patch_files -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.LIME_SOFT
+                else -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.INDIGO_SOFT
+            }
+            val row = TextView(ctx).apply {
                 text = item.title
-                textSize = 16f
-                minHeight = dp(52)
+                textSize = 15.5f
+                minHeight = dp(50)
                 gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dp(16), dp(8), dp(16), dp(8))
-                setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface))
-                val ripple = TypedValue()
-                requireContext().theme.resolveAttribute(
-                    android.R.attr.selectableItemBackground, ripple, true
+                setPadding(dp(16), dp(10), dp(16), dp(10))
+                typeface = com.onebitmonochrome.blacksbbox.view.patch.LainUi.font(ctx)?.let {
+                    android.graphics.Typeface.create(it, android.graphics.Typeface.BOLD)
+                } ?: typeface
+                setTextColor(
+                    when {
+                        isDanger -> android.graphics.Color.rgb(220, 68, 68)
+                        item.itemId == R.id.app_patch_files ->
+                            if (com.onebitmonochrome.blacksbbox.view.patch.LainUi.isDark)
+                                com.onebitmonochrome.blacksbbox.view.patch.LainUi.LIME
+                            else com.onebitmonochrome.blacksbbox.view.patch.LainUi.ON_LIME
+                        else -> com.onebitmonochrome.blacksbbox.view.patch.LainUi.TEXT
+                    }
                 )
-                setBackgroundResource(ripple.resourceId)
+                background = com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.orionCardDrawable(ctx, role, 18)
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
                 isClickable = true
                 isFocusable = true
+                com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.wirePressAndSound(this, "tap")
                 setOnClickListener {
                     sheet.dismiss()
                     handleAppAction(item.itemId, data)
@@ -514,7 +536,7 @@ class AppsFragment : Fragment() {
             }
             container.addView(row)
             // Stagger rows in as the sheet rises.
-            row.fadeSlideIn(delayMs = 40L + i * 35L, durationMs = Motion.DURATION_MEDIUM)
+            row.fadeSlideIn(delayMs = 30L + i * 28L, durationMs = Motion.DURATION_MEDIUM)
         }
         sheet.setContentView(container)
         sheet.setOnDismissListener {
@@ -590,19 +612,23 @@ class AppsFragment : Fragment() {
             val enabled = SamsungHealthCompat.isHostSamsungAccountFallbackEnabled(userID, info.packageName)
             if (enabled) {
                 SamsungHealthCompat.setHostSamsungAccountFallbackEnabled(userID, info.packageName, false)
+                com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "toggle_off")
                 requireContext().toast(getString(R.string.shealth_login_fallback_disabled))
                 return
             }
 
-            AlertDialog.Builder(requireContext())
+            val dlg = AlertDialog.Builder(requireContext())
                     .setTitle(R.string.shealth_login_fallback_dialog_title)
                     .setMessage(R.string.shealth_login_fallback_dialog_message)
                     .setPositiveButton(R.string.enable) { _, _ ->
                         SamsungHealthCompat.setHostSamsungAccountFallbackEnabled(userID, info.packageName, true)
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "toggle_on")
                         requireContext().toast(getString(R.string.shealth_login_fallback_enabled))
                     }
                     .setNegativeButton(R.string.cancel, null)
-                    .show()
+                    .create()
+            dlg.setOnShowListener { com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg) }
+            dlg.show()
         } catch (e: Exception) {
             Log.e(TAG, "Error toggling Samsung Health login fallback: ${e.message}")
         }
@@ -715,10 +741,10 @@ class AppsFragment : Fragment() {
 
     private fun unInstallApk(info: AppInfo) {
         try {
-            MaterialDialog(requireContext()).show {
-                title(R.string.uninstall_app)
-                message(text = getString(R.string.uninstall_app_hint, info.name))
-                positiveButton(R.string.done) {
+            val dlg = AlertDialog.Builder(requireContext())
+                .setTitle(R.string.uninstall_app)
+                .setMessage(getString(R.string.uninstall_app_hint, info.name))
+                .setPositiveButton(R.string.done) { _, _ ->
                     try {
                         com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "delete")
                         showLoading()
@@ -728,42 +754,44 @@ class AppsFragment : Fragment() {
                         hideLoading()
                     }
                 }
-                negativeButton(R.string.cancel)
-            }
+                .setNegativeButton(R.string.cancel, null)
+                .create()
+            dlg.setOnShowListener { com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg, isError = true) }
+            dlg.show()
         } catch (e: Exception) {
             Log.e(TAG, "Error showing uninstall dialog: ${e.message}")
         }
     }
 
-    
     private fun stopApk(info: AppInfo) {
         try {
-            MaterialDialog(requireContext()).show {
-                title(R.string.app_stop)
-                message(text = getString(R.string.app_stop_hint,info.name))
-                positiveButton(R.string.done) {
+            val dlg = AlertDialog.Builder(requireContext())
+                .setTitle(R.string.app_stop)
+                .setMessage(getString(R.string.app_stop_hint, info.name))
+                .setPositiveButton(R.string.done) { _, _ ->
                     try {
                         BlackBoxCore.get().stopPackage(info.packageName, userID)
                         com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "toggle_off")
-                        toast(getString(R.string.is_stop,info.name))
+                        toast(getString(R.string.is_stop, info.name))
                     } catch (e: Exception) {
                         Log.e(TAG, "Error stopping app: ${e.message}")
                     }
                 }
-                negativeButton(R.string.cancel)
-            }
+                .setNegativeButton(R.string.cancel, null)
+                .create()
+            dlg.setOnShowListener { com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg) }
+            dlg.show()
         } catch (e: Exception) {
             Log.e(TAG, "Error showing stop dialog: ${e.message}")
         }
     }
 
-    
     private fun clearApk(info: AppInfo) {
         try {
-            MaterialDialog(requireContext()).show {
-                title(R.string.app_clear)
-                message(text = getString(R.string.app_clear_hint,info.name))
-                positiveButton(R.string.done) {
+            val dlg = AlertDialog.Builder(requireContext())
+                .setTitle(R.string.app_clear)
+                .setMessage(getString(R.string.app_clear_hint, info.name))
+                .setPositiveButton(R.string.done) { _, _ ->
                     try {
                         com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "delete")
                         showLoading()
@@ -773,8 +801,10 @@ class AppsFragment : Fragment() {
                         hideLoading()
                     }
                 }
-                negativeButton(R.string.cancel)
-            }
+                .setNegativeButton(R.string.cancel, null)
+                .create()
+            dlg.setOnShowListener { com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg, isError = true) }
+            dlg.show()
         } catch (e: Exception) {
             Log.e(TAG, "Error showing clear dialog: ${e.message}")
         }
@@ -782,7 +812,7 @@ class AppsFragment : Fragment() {
 
     private fun showFreezeOptions(info: AppInfo) {
         try {
-            AlertDialog.Builder(requireContext())
+            val dlg = AlertDialog.Builder(requireContext())
                     .setTitle(R.string.app_freeze_options)
                     .setMessage(getString(R.string.app_freeze_options_hint, info.name))
                     .setPositiveButton("Yes") { _, _ ->
@@ -791,6 +821,7 @@ class AppsFragment : Fragment() {
                                 userID,
                                 true
                         )
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "toggle_on")
                         requireContext().toast(
                                 getString(
                                         R.string.app_excluded_from_auto_freeze_enabled
@@ -803,6 +834,7 @@ class AppsFragment : Fragment() {
                                 userID,
                                 false
                         )
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "toggle_off")
                         requireContext().toast(
                                 getString(R.string.app_excluded_from_auto_freeze_disabled)
                         )
@@ -810,13 +842,17 @@ class AppsFragment : Fragment() {
                     .setNeutralButton(R.string.app_freeze_now) { _, _ ->
                         try {
                             BlackBoxCore.get().stopPackage(info.packageName, userID)
+                            com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "toggle_off")
                             requireContext().toast(getString(R.string.app_is_frozen, info.name))
                         } catch (e: Exception) {
                             Log.e(TAG, "Error freezing app: ${e.message}")
+                            com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "error")
                             toast(R.string.start_fail)
                         }
                     }
-                    .show()
+                    .create()
+            dlg.setOnShowListener { com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg) }
+            dlg.show()
         } catch (e: Exception) {
             Log.e(TAG, "Error showing freeze options: ${e.message}")
         }
@@ -826,6 +862,7 @@ class AppsFragment : Fragment() {
         try {
             val modules = ModuleManager.getModules()
             if (modules.isEmpty()) {
+                com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "error")
                 toast(R.string.module_scope_no_modules)
                 return
             }
@@ -834,10 +871,16 @@ class AppsFragment : Fragment() {
             val checked = BooleanArray(modules.size) { index ->
                 ModuleManager.isScopedForApplication(modules[index].packageName, info.packageName, userID)
             }
-            AlertDialog.Builder(requireContext())
+            val dlg = AlertDialog.Builder(requireContext())
                 .setTitle(R.string.module_scope_for_app)
                 .setMessage(getString(R.string.module_scope_for_app_hint, info.name, userID))
-                .setMultiChoiceItems(labels, checked) { _, index, enabled -> checked[index] = enabled }
+                .setMultiChoiceItems(labels, checked) { _, index, enabled ->
+                    checked[index] = enabled
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(
+                        requireContext(),
+                        if (enabled) "toggle_on" else "toggle_off"
+                    )
+                }
                 .setPositiveButton(R.string.done) { _, _ ->
                     try {
                         modules.forEachIndexed { index, module ->
@@ -848,16 +891,21 @@ class AppsFragment : Fragment() {
                                 checked[index]
                             )
                         }
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "success")
                         toast(R.string.module_scope_saved)
                     } catch (e: Exception) {
                         Log.e(TAG, "Error saving module scope: ${e.message}", e)
+                        com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "error")
                         toast(R.string.module_scope_failed)
                     }
                 }
                 .setNegativeButton(R.string.cancel, null)
-                .show()
+                .create()
+            dlg.setOnShowListener { com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg) }
+            dlg.show()
         } catch (e: Exception) {
             Log.e(TAG, "Error showing module scope dialog: ${e.message}", e)
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "error")
             toast(R.string.module_scope_failed)
         }
     }

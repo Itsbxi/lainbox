@@ -3,17 +3,18 @@ package com.onebitmonochrome.blacksbbox.view.patch
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
-import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
-import android.view.View
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.widget.Button
@@ -25,9 +26,12 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.onebitmonochrome.blacksbbox.R
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -145,7 +149,10 @@ class PatchManagerActivity : BaseActivity() {
             }
             if (isFinishing || isDestroyed) return@launch
             button?.isEnabled = true
-            if (!result) {
+            if (result) {
+                LainSounds.play(this@PatchManagerActivity, "launch")
+            } else {
+                LainSounds.play(this@PatchManagerActivity, "error")
                 Toast.makeText(
                     this@PatchManagerActivity,
                     "Could not launch $appName — see Last apply log / " +
@@ -212,6 +219,7 @@ class PatchManagerActivity : BaseActivity() {
                     imported
                 }
                 if (isFinishing || isDestroyed) return@launch
+                LainSounds.play(this@PatchManagerActivity, "success")
                 Toast.makeText(
                     this@PatchManagerActivity,
                     getString(R.string.patch_imported, info.name, info.ruleCount),
@@ -223,6 +231,7 @@ class PatchManagerActivity : BaseActivity() {
                 throw t
             } catch (t: Throwable) {
                 if (isFinishing || isDestroyed) return@launch
+                LainSounds.play(this@PatchManagerActivity, "error")
                 Toast.makeText(
                     this@PatchManagerActivity,
                     getString(R.string.patch_import_failed, t.message ?: ""),
@@ -297,6 +306,7 @@ class PatchManagerActivity : BaseActivity() {
                     )
                 }
                 if (isFinishing || isDestroyed) return@launch
+                LainSounds.play(this@PatchManagerActivity, "success")
                 Toast.makeText(
                     this@PatchManagerActivity, status, Toast.LENGTH_LONG
                 ).show()
@@ -305,6 +315,7 @@ class PatchManagerActivity : BaseActivity() {
                 throw t
             } catch (t: Throwable) {
                 if (isFinishing || isDestroyed) return@launch
+                LainSounds.play(this@PatchManagerActivity, "error")
                 Toast.makeText(
                     this@PatchManagerActivity,
                     "Add file failed: ${t.message ?: ""}",
@@ -330,11 +341,13 @@ class PatchManagerActivity : BaseActivity() {
                         zip.inputStream().use { it.copyTo(out) }
                     } ?: throw IllegalStateException("Cannot open destination")
                 }
+                LainSounds.play(this@PatchManagerActivity, "success")
                 Toast.makeText(this@PatchManagerActivity,
                     "Logs exported: ${zip.name}", Toast.LENGTH_LONG).show()
             } catch (t: CancellationException) {
                 throw t
             } catch (t: Throwable) {
+                LainSounds.play(this@PatchManagerActivity, "error")
                 Toast.makeText(this@PatchManagerActivity,
                     "Export failed: ${t.message ?: ""}",
                     Toast.LENGTH_LONG).show()
@@ -345,23 +358,33 @@ class PatchManagerActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LainUi.apply(this)
+        LainSounds.init(this)
         userId = intent.getIntExtra(EXTRA_USER_ID, 0)
         packageName = intent.getStringExtra(EXTRA_PACKAGE) ?: ""
         appName = intent.getStringExtra(EXTRA_APP_NAME) ?: packageName
         title = getString(R.string.patch_title, appName)
 
-        window.statusBarColor = LainUi.BG
-        window.navigationBarColor = LainUi.BG
         container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = LainUi.screenBackground(this@PatchManagerActivity)
-            setPadding(dp(16), dp(8), dp(16), dp(24))
+            setPadding(dp(16), dp(14), dp(16), dp(24))
         }
         scrollView = ScrollView(this).apply {
-            background = LainUi.screenBackground(this@PatchManagerActivity)
+            clipToPadding = false
             addView(container)
         }
-        setContentView(scrollView)
+        val shell = OrionChrome.wrapProgrammaticScreen(
+            activity = this,
+            title = "Patch",
+            badgeText = "LAINPATCH",
+            heroTitle = "Patch — $appName",
+            heroSubtitle = getString(R.string.patch_explanation),
+            content = scrollView,
+            "↻" to {
+                LainSounds.play(this, "tap")
+                refresh()
+            }
+        )
+        setContentView(shell)
         // Daily background engine check (toggle in Engine section).
         try {
             PatchEngineUpdater.maybeAutoUpdate(this)
@@ -605,50 +628,73 @@ class PatchManagerActivity : BaseActivity() {
 
     private fun renderLoadError(t: Throwable) {
         container.removeAllViews()
-        container.addView(LainUi.topBar(this, "Patch", { finish() },
-            "↻" to { refresh() }))
-        container.addView(textView(
-            getString(R.string.patch_explanation), 14f, bottomPad = 12
-        ))
-        container.addView(textView(
-            "Could not load patches: ${t.message ?: t.javaClass.simpleName}",
-            14f, bottomPad = 12
-        ))
-        container.addView(Button(this).apply {
-            text = "Retry"
-            setOnClickListener { refresh() }
+        container.addView(LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = OrionChrome.orionCardDrawable(
+                this@PatchManagerActivity, OrionChrome.CardRole.INDIGO_SOFT, 22
+            )
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            addView(textView(
+                "Could not load patches: ${t.message ?: t.javaClass.simpleName}",
+                14f, bottomPad = 12, bold = true
+            ))
+            addView(Button(this@PatchManagerActivity).apply {
+                text = "Retry"
+                setOnClickListener {
+                    LainSounds.play(this@PatchManagerActivity, "tap")
+                    refresh()
+                }
+            })
         })
+        LainUi.styleTree(this, container)
+        LainSounds.play(this, "error")
     }
 
     /** Main thread only; builds views from the loaded snapshot. */
     private fun render(data: RefreshData) {
         val scrollY = scrollView.scrollY
         container.removeAllViews()
-        container.addView(LainUi.topBar(this, "Patch", { finish() },
-            "↻" to { refresh() }))
-        container.addView(LainUi.headerCard(this, "Patch — $appName",
-            getString(R.string.patch_explanation)))
-        container.addView(Button(this).apply {
+
+        val launchBtn = Button(this).apply {
             text = if (overlayBuilding) {
                 "▶ Launch $appName (after overlay build)"
             } else {
                 "▶ Launch $appName"
             }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
             setOnClickListener { launchApp(this) }
-        })
+        }
+        container.addView(launchBtn)
 
         val enabledFiles = data.patches.count { it.info.enabled }
-        container.addView(textView(
-            "${data.universalEnabled.size} universal patch(es) on · " +
-                "${data.patches.size} patch file(s), $enabledFiles enabled",
-            13f, bottomPad = 4, bold = true
-        ))
-        container.addView(textView(
-            getString(
-                if (data.rootEnabled) R.string.patch_virtual_root_on
-                else R.string.patch_virtual_root_off
-            ), 14f, bottomPad = 4
-        ))
+        val statusSummary = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = OrionChrome.orionCardDrawable(
+                this@PatchManagerActivity,
+                if (data.rootEnabled) OrionChrome.CardRole.LIME_SOFT else OrionChrome.CardRole.INDIGO_SOFT,
+                22
+            )
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(6) }
+            addView(textView(
+                "${data.universalEnabled.size} universal patch(es) on · " +
+                    "${data.patches.size} patch file(s), $enabledFiles enabled",
+                13.5f, bottomPad = 4, bold = true
+            ))
+            addView(textView(
+                getString(
+                    if (data.rootEnabled) R.string.patch_virtual_root_on
+                    else R.string.patch_virtual_root_off
+                ), 13.5f
+            ))
+        }
+        container.addView(statusSummary)
 
         // Patch engine: hot-updatable dex + in-app editor.
         addCollapsibleSection("engine", "Patch Engine", false) { body ->
@@ -657,6 +703,10 @@ class PatchManagerActivity : BaseActivity() {
             text = "Auto-update engine (daily check)"
             isChecked = data.engineAutoUpdate
             setOnCheckedChangeListener { _, checked ->
+                LainSounds.play(
+                    this@PatchManagerActivity,
+                    if (checked) "toggle_on" else "toggle_off"
+                )
                 PatchEngineUpdater.setAutoUpdateEnabled(
                     this@PatchManagerActivity, checked
                 )
@@ -665,6 +715,7 @@ class PatchManagerActivity : BaseActivity() {
         body.addView(Button(this).apply {
             text = "Check for engine update"
             setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "tap")
                 isEnabled = false
                 text = "Checking…"
                 lifecycleScope.launch {
@@ -673,6 +724,7 @@ class PatchManagerActivity : BaseActivity() {
                             this@PatchManagerActivity
                         )
                     }
+                    LainSounds.play(this@PatchManagerActivity, "success")
                     Toast.makeText(
                         this@PatchManagerActivity, result.message,
                         Toast.LENGTH_LONG
@@ -684,6 +736,7 @@ class PatchManagerActivity : BaseActivity() {
         body.addView(Button(this).apply {
             text = "Engine Editor (full engine control + patch files)"
             setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "navigation")
                 EngineEditorActivity.start(
                     this@PatchManagerActivity, userId, packageName,
                     appName
@@ -731,12 +784,14 @@ class PatchManagerActivity : BaseActivity() {
         body.addView(Button(this).apply {
             text = "◎ Open Patches Manager"
             setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "navigation")
                 PatchesManagerActivity.start(this@PatchManagerActivity)
             }
         })
         body.addView(Button(this).apply {
             text = getString(R.string.patch_add)
             setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "tap")
                 importPatch.launch(arrayOf("application/zip", "text/plain", "*/*"))
             }
         })
@@ -749,6 +804,7 @@ class PatchManagerActivity : BaseActivity() {
         body.addView(Button(this).apply {
             text = "Discovery — browse bundles & apps"
             setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "navigation")
                 DiscoveryActivity.start(
                     this@PatchManagerActivity, userId, packageName
                 )
@@ -779,6 +835,7 @@ class PatchManagerActivity : BaseActivity() {
                 "Browse registry bundles for this app"
             isEnabled = !registryBusy
             setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "tap")
                 registryQuery = registrySearch.text.toString()
                 registryBusy = true
                 registryStatus = "Loading registry…"
@@ -798,9 +855,14 @@ class PatchManagerActivity : BaseActivity() {
                             "${bundles.size} bundle(s) for " +
                                 "$packageName (newest per source):"
                         }
+                        LainSounds.play(
+                            this@PatchManagerActivity,
+                            if (bundles.isEmpty()) "tap" else "success"
+                        )
                     } catch (t: CancellationException) {
                         throw t
                     } catch (t: Throwable) {
+                        LainSounds.play(this@PatchManagerActivity, "error")
                         registryStatus =
                             "Registry failed: ${t.message ?: ""}"
                     } finally {
@@ -860,6 +922,7 @@ class PatchManagerActivity : BaseActivity() {
                 body.addView(Button(this).apply {
                     text = "Cancel download"
                     setOnClickListener {
+                        LainSounds.play(this@PatchManagerActivity, "delete")
                         registryCancelDownload.set(true)
                         isEnabled = false
                         text = "Cancelling…"
@@ -871,6 +934,7 @@ class PatchManagerActivity : BaseActivity() {
                 text = "Download + import ${bundle.fileName()}"
                 isEnabled = !registryBusy
                 setOnClickListener {
+                    LainSounds.play(this@PatchManagerActivity, "tap")
                     registryBusy = true
                     registryDownloadKey = downloadKey
                     registryDownloadDone = 0
@@ -899,6 +963,7 @@ class PatchManagerActivity : BaseActivity() {
                                 imported
                             }
                             if (!isFinishing && !isDestroyed) {
+                                LainSounds.play(this@PatchManagerActivity, "success")
                                 Toast.makeText(
                                     this@PatchManagerActivity,
                                     getString(
@@ -912,6 +977,7 @@ class PatchManagerActivity : BaseActivity() {
                             throw t
                         } catch (t: Throwable) {
                             if (!isFinishing && !isDestroyed) {
+                                LainSounds.play(this@PatchManagerActivity, "error")
                                 Toast.makeText(
                                     this@PatchManagerActivity,
                                     getString(
@@ -978,6 +1044,7 @@ class PatchManagerActivity : BaseActivity() {
                         else "➕ Add to this app (no download)"
                     isEnabled = !added
                     setOnClickListener {
+                        LainSounds.play(this@PatchManagerActivity, "tap")
                         isEnabled = false
                         text = "Adding…"
                         lifecycleScope.launch {
@@ -998,6 +1065,7 @@ class PatchManagerActivity : BaseActivity() {
                                     }
                                     addedInfo
                                 }
+                                LainSounds.play(this@PatchManagerActivity, "success")
                                 Toast.makeText(
                                     this@PatchManagerActivity,
                                     "✓ Added ${info.name} from library",
@@ -1007,6 +1075,7 @@ class PatchManagerActivity : BaseActivity() {
                             } catch (t: CancellationException) {
                                 throw t
                             } catch (t: Throwable) {
+                                LainSounds.play(this@PatchManagerActivity, "error")
                                 Toast.makeText(
                                     this@PatchManagerActivity,
                                     "Add failed: ${t.message ?: ""}",
@@ -1085,7 +1154,7 @@ class PatchManagerActivity : BaseActivity() {
             ) {
                 updateBuildProgress()
             }
-            body.addView(Button(this).apply {
+            val buildOverlayBtn = Button(this).apply {
                 text = if (overlayBuilding) {
                     "Cancel overlay build"
                 } else {
@@ -1093,6 +1162,7 @@ class PatchManagerActivity : BaseActivity() {
                 }
                 setOnClickListener {
                     if (overlayBuilding) {
+                        LainSounds.play(this@PatchManagerActivity, "delete")
                         // Cooperative: lands between files/steps, or
                         // after the current dex disassembly.
                         PatchEngineUpdater.engine(this@PatchManagerActivity)
@@ -1105,6 +1175,7 @@ class PatchManagerActivity : BaseActivity() {
                             "${PatchEngineUpdater.engine(this@PatchManagerActivity).progress().percent}% — cancelling…"
                         return@setOnClickListener
                     }
+                    LainSounds.play(this@PatchManagerActivity, "tap")
                     overlayBuilding = true
                     isEnabled = false
                     text = "Building overlay…"
@@ -1180,7 +1251,15 @@ class PatchManagerActivity : BaseActivity() {
                                 progress.state == "failed"
                             val cancelled =
                                 progress.state == "cancelled"
-                            AlertDialog.Builder(
+                            LainSounds.play(
+                                this@PatchManagerActivity,
+                                when {
+                                    failed -> "error"
+                                    cancelled -> "delete"
+                                    else -> "success"
+                                }
+                            )
+                            val dlg = AlertDialog.Builder(
                                 this@PatchManagerActivity
                             )
                                 .setTitle(
@@ -1220,18 +1299,24 @@ class PatchManagerActivity : BaseActivity() {
                                     launchApp()
                                 }
                                 .setNegativeButton("Stay here", null)
-                                .show()
+                                .create()
+                            dlg.setOnShowListener {
+                                OrionChrome.styleAlertDialog(dlg, isError = failed)
+                            }
+                            dlg.show()
                         }
                     }
                     // Re-render once so the button becomes Cancel.
                     refresh()
                 }
-            })
-            body.addView(Button(this).apply {
+            }
+            body.addView(buildOverlayBtn)
+            val buildLaunchBtn = Button(this).apply {
                 text = "▶ Launch $appName"
                 isEnabled = !overlayBuilding
                 setOnClickListener { launchApp(this) }
-            })
+            }
+            body.addView(buildLaunchBtn)
         }
 
         }
@@ -1246,23 +1331,38 @@ class PatchManagerActivity : BaseActivity() {
         ))
         body.addView(Button(this).apply {
             text = "📤 Send logs (share zip)"
-            setOnClickListener { shareLogs() }
+            setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "tap")
+                shareLogs()
+            }
         })
         body.addView(Button(this).apply {
             text = "Copy logs"
-            setOnClickListener { copyLogs() }
+            setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "tap")
+                copyLogs()
+            }
         })
         body.addView(Button(this).apply {
             text = "Export logs zip"
-            setOnClickListener { exportLogsZip() }
+            setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "tap")
+                exportLogsZip()
+            }
         })
         body.addView(Button(this).apply {
             text = "GitHub issue draft with logs"
-            setOnClickListener { githubIssueDraft() }
+            setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "navigation")
+                githubIssueDraft()
+            }
         })
         body.addView(Button(this).apply {
             text = "Upload logs to my endpoint…"
-            setOnClickListener { uploadLogsDialog() }
+            setOnClickListener {
+                LainSounds.play(this@PatchManagerActivity, "tap")
+                uploadLogsDialog()
+            }
         })
 
         }
@@ -1270,27 +1370,56 @@ class PatchManagerActivity : BaseActivity() {
         addCollapsibleSection(
             "last_log", getString(R.string.patch_last_apply_log), false
         ) { body ->
-        body.addView(textView(
+        val logView = textView(
             if (data.log.isEmpty()) {
                 getString(R.string.patch_no_log_yet)
             } else {
                 data.log
             },
             12f, monospace = data.log.isNotEmpty()
-        ).apply {
-            if (data.log.isNotEmpty()) {
-                setBackgroundColor(LOG_BACKGROUND)
-                val pad = dp(8)
-                setPadding(pad, pad, pad, pad)
-            }
-        })
+        )
+        body.addView(logView)
+        if (data.log.isNotEmpty()) {
+            logView.tag = "keep_log_style"
+        }
         }
 
         LainUi.styleTree(this, container)
+        // Re-apply explicit primary Lime + Danger + Monospace log card styles after styleTree.
+        OrionChrome.stylePillButton(launchBtn, primaryLime = true)
+        container.findViewWithTag<TextView>("keep_log_style")?.let { logTv ->
+            logTv.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(18).toFloat()
+                setColor(LainUi.CARD_INNER)
+                setStroke(dp(1), LainUi.STROKE)
+            }
+            logTv.setTextColor(LainUi.TEXT)
+            logTv.typeface = LainUi.monoFont(this) ?: Typeface.MONOSPACE
+            val pad = dp(12)
+            logTv.setPadding(pad, pad, pad, pad)
+        }
+        applyButtonRolesRecursive(container, launchBtn)
+
         // Toggling a patch rebuilds the screen; keep the reader where
         // they were instead of jumping back to the top.
         if (scrollY > 0) {
             container.post { scrollView.scrollTo(0, scrollY) }
+        }
+    }
+
+    private fun applyButtonRolesRecursive(view: View, launchBtn: Button) {
+        if (view is Button && view !== launchBtn) {
+            when (view.tag) {
+                "btn_danger" -> OrionChrome.stylePillButton(view, danger = true)
+                "btn_lime" -> OrionChrome.stylePillButton(view, primaryLime = true)
+                "btn_indigo" -> OrionChrome.stylePillButton(view, primaryIndigo = true)
+                "btn_tonal" -> OrionChrome.stylePillButton(view)
+            }
+        } else if (view is ViewGroup) {
+            for (i in 0 until view.childCount) {
+                applyButtonRolesRecursive(view.getChildAt(i), launchBtn)
+            }
         }
     }
 
@@ -1338,6 +1467,7 @@ class PatchManagerActivity : BaseActivity() {
         clipboard?.setPrimaryClip(
             ClipData.newPlainText("LainBox logs", report.text)
         )
+        LainSounds.play(this, "success")
         Toast.makeText(this, "Logs copied (${report.text.length} chars)",
             Toast.LENGTH_LONG).show()
     }
@@ -1363,8 +1493,9 @@ class PatchManagerActivity : BaseActivity() {
             hint = "https://your-server.example/logs"
             setText(prefs.getString("endpoint", ""))
             setSingleLine(true)
+            OrionChrome.styleInput(this)
         }
-        AlertDialog.Builder(this)
+        val dlg = AlertDialog.Builder(this)
             .setTitle("Upload logs?")
             .setMessage(
                 "This uploads the log zip (secrets redacted) to " +
@@ -1373,6 +1504,7 @@ class PatchManagerActivity : BaseActivity() {
             )
             .setView(input)
             .setPositiveButton("Upload") { _, _ ->
+                LainSounds.play(this, "tap")
                 val endpoint = input.text.toString().trim()
                 prefs.edit().putString("endpoint", endpoint).apply()
                 collectLogs { report ->
@@ -1382,12 +1514,14 @@ class PatchManagerActivity : BaseActivity() {
                                 LogCollector.upload(
                                     report.zipFile, endpoint)
                             }
+                            LainSounds.play(this@PatchManagerActivity, "success")
                             Toast.makeText(
                                 this@PatchManagerActivity, result,
                                 Toast.LENGTH_LONG).show()
                         } catch (t: CancellationException) {
                             throw t
                         } catch (t: Throwable) {
+                            LainSounds.play(this@PatchManagerActivity, "error")
                             Toast.makeText(
                                 this@PatchManagerActivity,
                                 "Upload failed: ${t.message ?: ""}",
@@ -1397,7 +1531,9 @@ class PatchManagerActivity : BaseActivity() {
                 }
             }
             .setNegativeButton(android.R.string.cancel, null)
-            .show()
+            .create()
+        dlg.setOnShowListener { OrionChrome.styleAlertDialog(dlg) }
+        dlg.show()
     }
 
     private fun sectionPrefKey(key: String): String =
@@ -1440,23 +1576,31 @@ class PatchManagerActivity : BaseActivity() {
 
         val arrow = textView("▸", 20f, bold = true).apply {
             setTextIsSelectable(false)
-            setTextColor(LainUi.MUTED)
+            setTextColor(LainUi.ACCENT)
             gravity = Gravity.CENTER
             rotation = if (expanded) 90f else 0f
             layoutParams = LinearLayout.LayoutParams(
-                dp(36), ViewGroup.LayoutParams.WRAP_CONTENT
+                dp(36), dp(36)
             )
         }
-        val header = LainUi.card(this).apply {
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(20), dp(14), dp(12), dp(14))
+            background = OrionChrome.orionCardDrawable(
+                this@PatchManagerActivity, OrionChrome.CardRole.INDIGO_SOFT, 22
+            )
+            minimumHeight = dp(48)
+            setPadding(dp(18), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(10) }
             isClickable = true
             isFocusable = true
             contentDescription =
                 "$title, tap to ${if (expanded) "hide" else "show"}"
         }
-        header.addView(textView(title, 18f, bold = true).apply {
+        header.addView(textView(title, 16.5f, bold = true).apply {
             setTextIsSelectable(false)
             layoutParams = LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
@@ -1466,11 +1610,14 @@ class PatchManagerActivity : BaseActivity() {
 
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            setPadding(dp(4), dp(8), dp(4), dp(4))
             visibility = if (expanded) View.VISIBLE else View.GONE
         }
         build(body)
 
+        LainUi.press(header)
         header.setOnClickListener {
+            LainSounds.play(this, "tap")
             expanded = !expanded
             setSectionExpanded(key, expanded)
             header.contentDescription =
@@ -1564,7 +1711,11 @@ class PatchManagerActivity : BaseActivity() {
     ): LinearLayout {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = LainUi.round(this@PatchManagerActivity, LainUi.CARD, 20)
+            background = OrionChrome.orionCardDrawable(
+                this@PatchManagerActivity,
+                if (enabled) OrionChrome.CardRole.LIME_SOFT else OrionChrome.CardRole.SURFACE,
+                22
+            )
             setPadding(dp(16), dp(12), dp(16), dp(12))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1573,7 +1724,7 @@ class PatchManagerActivity : BaseActivity() {
         }
         row.addView(CheckBox(this).apply {
             text = definition.title
-            textSize = 16f
+            textSize = 15.5f
             isChecked = enabled
             setOnCheckedChangeListener { button, checked ->
                 // One write at a time per toggle; refresh() rebuilds
@@ -1594,6 +1745,10 @@ class PatchManagerActivity : BaseActivity() {
                             }
                         }
                         if (!isFinishing && !isDestroyed) {
+                            LainSounds.play(
+                                this@PatchManagerActivity,
+                                if (checked) "toggle_on" else "toggle_off"
+                            )
                             Toast.makeText(
                                 this@PatchManagerActivity,
                                 R.string.patch_restart_hint,
@@ -1605,6 +1760,7 @@ class PatchManagerActivity : BaseActivity() {
                         throw t
                     } catch (t: Throwable) {
                         if (!isFinishing && !isDestroyed) {
+                            LainSounds.play(this@PatchManagerActivity, "error")
                             Toast.makeText(
                                 this@PatchManagerActivity,
                                 t.message ?: "Failed",
@@ -1632,12 +1788,16 @@ class PatchManagerActivity : BaseActivity() {
         val info = loaded.info
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = LainUi.round(this@PatchManagerActivity, LainUi.CARD, 20)
+            background = OrionChrome.orionCardDrawable(
+                this@PatchManagerActivity,
+                if (info.enabled) OrionChrome.CardRole.LIME_SOFT else OrionChrome.CardRole.SURFACE,
+                22
+            )
             setPadding(dp(16), dp(14), dp(16), dp(14))
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
-            )
+            ).apply { topMargin = dp(10) }
         }
         val subtitle = buildString {
             if (info.author.isNotEmpty()) append("by ").append(info.author).append(" · ")
@@ -1747,6 +1907,10 @@ class PatchManagerActivity : BaseActivity() {
                     }
                     isChecked = patchName in selected
                     setOnCheckedChangeListener { _, checked ->
+                        LainSounds.play(
+                            this@PatchManagerActivity,
+                            if (checked) "toggle_on" else "toggle_off"
+                        )
                         if (checked) selected.add(patchName)
                         else selected.remove(patchName)
                         val snapshot = selected.toList()
@@ -1771,6 +1935,7 @@ class PatchManagerActivity : BaseActivity() {
             row.addView(Button(this).apply {
                 text = "↻ Re-import patch file"
                 setOnClickListener {
+                    LainSounds.play(this@PatchManagerActivity, "tap")
                     importPatch.launch(
                         arrayOf("application/zip", "text/plain", "*/*")
                     )
@@ -1786,10 +1951,15 @@ class PatchManagerActivity : BaseActivity() {
 
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, 0)
         }
         actions.addView(CheckBox(this).apply {
             text = getString(R.string.patch_enabled)
             isChecked = info.enabled
+            layoutParams = LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+            )
             setOnCheckedChangeListener { button, checked ->
                 button.isEnabled = false
                 lifecycleScope.launch {
@@ -1805,6 +1975,10 @@ class PatchManagerActivity : BaseActivity() {
                             }
                         }
                         if (!isFinishing && !isDestroyed) {
+                            LainSounds.play(
+                                this@PatchManagerActivity,
+                                if (checked) "toggle_on" else "toggle_off"
+                            )
                             Toast.makeText(
                                 this@PatchManagerActivity,
                                 R.string.patch_restart_hint,
@@ -1817,6 +1991,7 @@ class PatchManagerActivity : BaseActivity() {
                         throw t
                     } catch (t: Throwable) {
                         if (!isFinishing && !isDestroyed) {
+                            LainSounds.play(this@PatchManagerActivity, "error")
                             Toast.makeText(
                                 this@PatchManagerActivity,
                                 t.message ?: "Failed",
@@ -1830,11 +2005,14 @@ class PatchManagerActivity : BaseActivity() {
         })
         actions.addView(Button(this).apply {
             text = getString(R.string.patch_delete)
+            tag = "btn_danger"
             setOnClickListener {
-                AlertDialog.Builder(this@PatchManagerActivity)
+                LainSounds.play(this@PatchManagerActivity, "tap")
+                val dlg = AlertDialog.Builder(this@PatchManagerActivity)
                     .setTitle(info.name)
                     .setMessage(R.string.patch_delete_confirm)
                     .setPositiveButton(R.string.patch_delete) { _, _ ->
+                        LainSounds.play(this@PatchManagerActivity, "delete")
                         lifecycleScope.launch {
                             withContext(Dispatchers.IO) {
                                 PatchStore.delete(userId, packageName, info.id)
@@ -1843,7 +2021,11 @@ class PatchManagerActivity : BaseActivity() {
                         }
                     }
                     .setNegativeButton(android.R.string.cancel, null)
-                    .show()
+                    .create()
+                dlg.setOnShowListener {
+                    OrionChrome.styleAlertDialog(dlg, isError = true)
+                }
+                dlg.show()
             }
         })
         row.addView(actions)

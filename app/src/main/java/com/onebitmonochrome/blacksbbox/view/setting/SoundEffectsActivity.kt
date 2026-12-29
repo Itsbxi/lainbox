@@ -36,7 +36,7 @@ class SoundEffectsActivity : BaseActivity() {
         LainUi.apply(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(14), dp(16), dp(42))
+            setPadding(dp(14), dp(14), dp(14), dp(28))
         }
         fun text(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply {
             text = t; textSize = size; setTextColor(color)
@@ -47,8 +47,8 @@ class SoundEffectsActivity : BaseActivity() {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(28).toFloat()
-                setColor(LainUi.CARD)
+                cornerRadius = dp(24).toFloat()
+                setColor(LainUi.CARD_INNER)
                 setStroke(dp(1), LainUi.STROKE)
             }
             setPadding(dp(8), dp(8), dp(8), dp(8))
@@ -69,16 +69,15 @@ class SoundEffectsActivity : BaseActivity() {
             }
             line.addView(TextView(this).apply {
                 text = glyph; textSize = 16f; gravity = Gravity.CENTER
-                setTextColor(LainUi.BLUE)
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(LainUi.CARD_INNER)
-                }
+                setTextColor(LainUi.ON_LIME)
+                background = com.onebitmonochrome.blacksbbox.view.ui.SquircleDrawable(
+                    LainUi.LIME, 4, false
+                )
                 layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             })
             val texts = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), 0, dp(8), 0)
+                setPadding(dp(14), 0, dp(8), 0)
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             texts.addView(text(title, 16f, LainUi.TEXT, true))
@@ -96,26 +95,11 @@ class SoundEffectsActivity : BaseActivity() {
                 }
             }
 
-        root.addView(TextView(this).apply {
-            text = "←"; textSize = 24f; setTextColor(LainUi.TEXT)
-            gravity = Gravity.CENTER
-            background = LainUi.round(this@SoundEffectsActivity, LainUi.CARD_INNER, 999)
-            layoutParams = LinearLayout.LayoutParams(dp(48), dp(48)).apply { bottomMargin = dp(12) }
-            isClickable = true
-            LainUi.press(this)
-            setOnClickListener {
-                LainSounds.play(this@SoundEffectsActivity, "navigation")
-                finish()
-            }
-        })
-        root.addView(text("Sound effects", 32f, LainUi.TEXT, true))
-        root.addView(text("Retro 8-bit chiptunes and volume controls", 14.5f, LainUi.MUTED))
-
         // Sound pack picker card
-        root.addView(text("Sound pack", 14f, LainUi.ACCENT, true).apply {
+        root.addView(text("Sound pack", 14.5f, LainUi.ACCENT, true).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(22); bottomMargin = dp(8) }
+            ).apply { topMargin = dp(4); bottomMargin = dp(8) }
         })
         val currentPack = LainSounds.currentPack(this)
         val packRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -129,14 +113,16 @@ class SoundEffectsActivity : BaseActivity() {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.RECTANGLE
                     cornerRadius = dp(24).toFloat()
-                    setColor(if (selected) LainUi.LIME else LainUi.CARD)
+                    setColor(if (selected) LainUi.LIME else LainUi.CARD_INNER)
                     setStroke(dp(if (selected) 2 else 1), if (selected) LainUi.BLUE else LainUi.STROKE)
                 }
+                minimumHeight = dp(48)
                 setPadding(dp(16), dp(14), dp(16), dp(14))
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (idx > 0) leftMargin = dp(10)
                 }
                 isClickable = true
+                isFocusable = true
                 LainUi.press(this)
                 setOnClickListener {
                     LainSounds.setPack(this@SoundEffectsActivity, value)
@@ -158,7 +144,7 @@ class SoundEffectsActivity : BaseActivity() {
         val mainCard = card().apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(18) }
+            ).apply { topMargin = dp(16) }
         }
         val master = row("♫", "Sound effects", "Play audio feedback across LainBox")
         master.addView(pill("sound_enabled", true))
@@ -173,8 +159,10 @@ class SoundEffectsActivity : BaseActivity() {
             value = sp.getInt("sound_volume", 75).toFloat()
             trackHeight = dp(12); thumbRadius = dp(14)
             trackActiveTintList = ColorStateList.valueOf(LainUi.BLUE)
-            trackInactiveTintList = ColorStateList.valueOf(LainUi.CARD_INNER)
+            trackInactiveTintList = ColorStateList.valueOf(LainUi.CARD)
             thumbTintList = ColorStateList.valueOf(LainUi.LIME)
+            thumbStrokeColor = ColorStateList.valueOf(LainUi.BLUE)
+            thumbStrokeWidth = dp(2).toFloat()
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { leftMargin = dp(16); rightMargin = dp(16); topMargin = dp(8) }
@@ -193,10 +181,10 @@ class SoundEffectsActivity : BaseActivity() {
         mainCard.addView(quiet)
         root.addView(mainCard)
 
-        root.addView(text("Per action", 14f, LainUi.ACCENT, true).apply {
+        root.addView(text("Per action", 14.5f, LainUi.ACCENT, true).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { topMargin = dp(24); bottomMargin = dp(8) }
+            ).apply { topMargin = dp(22); bottomMargin = dp(8) }
         })
         val actionsCard = card()
         val glyphs = mapOf(
@@ -214,6 +202,7 @@ class SoundEffectsActivity : BaseActivity() {
             val r = row(glyphs[key] ?: "♪", label, "Tap row to preview sound")
             r.addView(pill("sound_$key", true))
             r.isClickable = true
+            r.isFocusable = true
             LainUi.press(r)
             r.setOnClickListener {
                 LainSounds.play(this, key, preview = true)
@@ -224,9 +213,21 @@ class SoundEffectsActivity : BaseActivity() {
         root.addView(actionsCard)
 
         val scroll = ScrollView(this).apply {
-            background = LainUi.screenBackground(this@SoundEffectsActivity)
+            isVerticalScrollBarEnabled = false
             addView(root)
         }
-        setContentView(scroll)
+        setContentView(
+            com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.wrapProgrammaticScreen(
+                activity = this,
+                title = "Sound effects",
+                badgeText = "RETRO AUDIO",
+                heroTitle = "Sound effects",
+                heroSubtitle = "8-bit chiptunes, soft tones & gain",
+                content = scroll,
+                "♪" to {
+                    LainSounds.play(this, "success", preview = true)
+                }
+            )
+        )
     }
 }

@@ -108,102 +108,129 @@ object UpdateGate {
         if (blocking) return
         blocking = true
         LainUi.apply(activity)
+        com.onebitmonochrome.blacksbbox.util.LainSounds.init(activity)
         val root = FrameLayout(activity).apply {
             background = LainUi.screenBackground(activity)
-            isClickable = true; isFocusable = true
+            isClickable = true
+            isFocusable = true
         }
         val col = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(activity, 28), dp(activity, 64),
-                dp(activity, 28), dp(activity, 40))
+            setPadding(dp(activity, 20), dp(activity, 48), dp(activity, 20), dp(activity, 28))
+        }
+        val hero = com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.createHeroBanner(
+            context = activity,
+            badgeText = "UPDATE",
+            title = "Update Required",
+            subtitle = "LainBox build-$latest is available (current: build-${BuildConfig.LAINBOX_BUILD})",
+            showLoader = true
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        col.addView(hero)
+
+        val sheet = com.google.android.material.card.MaterialCardView(activity).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            ).apply { topMargin = dp(activity, 14) }
+        }
+        com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleSheet(sheet, 32)
+        val sheetCol = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(activity, 20), dp(activity, 20), dp(activity, 20), dp(activity, 20))
         }
         fun text(t: String, size: Float, color: Int, bold: Boolean = false) =
             TextView(activity).apply {
-                text = t; textSize = size; setTextColor(color)
-                gravity = Gravity.CENTER
-                if (bold) setTypeface(typeface, Typeface.BOLD)
+                text = t
+                textSize = size
+                setTextColor(color)
+                typeface = if (bold) {
+                    LainUi.font(activity)?.let { Typeface.create(it, Typeface.BOLD) } ?: Typeface.DEFAULT_BOLD
+                } else {
+                    LainUi.font(activity) ?: typeface
+                }
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT)
-                    .apply { topMargin = dp(activity, 10) }
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(activity, 8) }
             }
-        col.addView(com.onebitmonochrome.blacksbbox.view.ui.MorphingLoaderView(activity).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(activity, 84), dp(activity, 84))
-                .apply { gravity = Gravity.CENTER_HORIZONTAL }
-        })
-        col.addView(text("Update required", 30f, LainUi.TEXT, true))
-        col.addView(text(
-            "LainBox Virtual build-$latest is available.\n" +
-            "You are on build-${BuildConfig.LAINBOX_BUILD}. " +
-            "Update to use the latest features — the app stays " +
-            "locked until you do. Your clones and data stay.",
-            16f, LainUi.MUTED))
+        sheetCol.addView(text(
+            "Update to use the latest features — the app stays locked until you do. Your clones and data stay.",
+            15f, LainUi.MUTED
+        ))
         if (notes.isNotBlank()) {
             val scroll = ScrollView(activity).apply {
-                background = LainUi.glass(activity, 24)
+                background = com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.orionCardDrawable(
+                    activity,
+                    com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.INDIGO_SOFT,
+                    22
+                )
                 layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 180))
-                    .apply { topMargin = dp(activity, 20) }
+                    ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
+                ).apply { topMargin = dp(activity, 14) }
             }
             scroll.addView(TextView(activity).apply {
-                text = notes.take(3000); textSize = 13f
+                text = notes.take(3000)
+                textSize = 13f
                 setTextColor(LainUi.TEXT)
-                setPadding(dp(activity, 18), dp(activity, 14),
-                    dp(activity, 18), dp(activity, 14))
+                typeface = LainUi.monoFont(activity) ?: Typeface.MONOSPACE
+                setPadding(dp(activity, 16), dp(activity, 14), dp(activity, 16), dp(activity, 14))
             })
-            col.addView(scroll)
+            sheetCol.addView(scroll)
         }
-        val progress = ProgressBar(activity, null,
-            android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100; visibility = View.GONE
+        val progress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 10))
-                .apply { topMargin = dp(activity, 24) }
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 10)
+            ).apply { topMargin = dp(activity, 18) }
         }
-        val status = text("", 14f, LainUi.MUTED)
+        val status = text("", 13.5f, LainUi.MUTED).apply {
+            gravity = Gravity.CENTER
+        }
         val button = Button(activity).apply {
             text = "Download & install build-$latest"
-            isAllCaps = false; textSize = 17f; setTextColor(Color.WHITE)
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(LainUi.BLUE, LainUi.BLUE))
-                .apply { cornerRadius = dp(activity, 18).toFloat() }
+            textSize = 16f
+            com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.stylePillButton(this, primaryLime = true)
             layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 58))
-                .apply { topMargin = dp(activity, 24) }
-            setOnTouchListener { v, e ->
-                when (e.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN ->
-                        v.animate().scaleX(0.97f).scaleY(0.97f)
-                            .setDuration(110L).start()
-                    android.view.MotionEvent.ACTION_UP,
-                    android.view.MotionEvent.ACTION_CANCEL ->
-                        v.animate().scaleX(1f).scaleY(1f)
-                            .setDuration(200L).start()
-                }
-                false
-            }
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(activity, 54)
+            ).apply { topMargin = dp(activity, 16) }
         }
         button.setOnClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(activity, "tap")
             if (apkUrl.isEmpty()) {
-                Toast.makeText(activity, "No APK in release; check again online",
-                    Toast.LENGTH_LONG).show(); return@setOnClickListener
+                com.onebitmonochrome.blacksbbox.util.LainSounds.play(activity, "error")
+                Toast.makeText(activity, "No APK in release; check again online", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
             }
             button.isEnabled = false
             progress.visibility = View.VISIBLE
             download(activity, apkUrl, latest, progress, status, button)
         }
-        col.addView(progress); col.addView(status); col.addView(button)
+        sheetCol.addView(progress)
+        sheetCol.addView(status)
+        sheetCol.addView(button)
+        sheet.addView(sheetCol, ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        col.addView(sheet)
         root.addView(col, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT))
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ))
         val decor = activity.window.decorView as ViewGroup
         decor.addView(root, ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT))
-        // Stagger reveal.
-        for (i in 0 until col.childCount) LainUi.enter(col.getChildAt(i), i * 70L)
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        LainUi.enter(hero, 40L)
+        LainUi.enter(sheet, 100L)
     }
 
     private fun download(activity: Activity, url: String, latest: Int,

@@ -2,7 +2,9 @@ package com.onebitmonochrome.blacksbbox.view.gallery
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.graphics.Matrix
+import android.graphics.Typeface
 import android.media.ExifInterface
 import android.media.ThumbnailUtils
 import android.os.Build
@@ -13,6 +15,8 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
 import com.onebitmonochrome.blacksbbox.databinding.ItemBlackboxGalleryMediaBinding
+import com.onebitmonochrome.blacksbbox.view.patch.LainUi
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -30,8 +34,11 @@ class BlackBoxGalleryAdapter(
     var favoriteIds: Set<Long> = emptySet()
 
     fun submit(entries: List<BlackBoxMediaEntry>) {
-        items.clear(); items.addAll(entries); notifyDataSetChanged()
+        items.clear()
+        items.addAll(entries)
+        notifyDataSetChanged()
     }
+
     fun entries(): List<BlackBoxMediaEntry> = items.toList()
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MediaViewHolder =
@@ -47,17 +54,45 @@ class BlackBoxGalleryAdapter(
     class MediaViewHolder(private val binding: ItemBlackboxGalleryMediaBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
-        fun bind(entry: BlackBoxMediaEntry, selected: Boolean, favorite: Boolean,
-                 onClicked: (BlackBoxMediaEntry) -> Unit,
-                 onLongClicked: (BlackBoxMediaEntry) -> Unit) {
+        fun bind(
+            entry: BlackBoxMediaEntry,
+            selected: Boolean,
+            favorite: Boolean,
+            onClicked: (BlackBoxMediaEntry) -> Unit,
+            onLongClicked: (BlackBoxMediaEntry) -> Unit
+        ) {
+            val ctx = binding.root.context
+            LainUi.apply(ctx)
+
+            OrionChrome.styleCard(
+                binding.mediaCard,
+                if (selected) OrionChrome.CardRole.LIME_SOFT else OrionChrome.CardRole.INDIGO_SOFT,
+                20
+            )
+            binding.selectedBadge.background = LainUi.round(ctx, LainUi.LIME, 999)
+            binding.selectedBadge.setTextColor(LainUi.ON_LIME)
+            binding.videoBadge.background = LainUi.round(ctx, LainUi.BLUE, 999)
+            binding.videoBadge.setTextColor(Color.WHITE)
+
             binding.fileNameView.text = (if (favorite) "★ " else "") + (entry.displayName ?: "media")
+            binding.fileNameView.setTextColor(LainUi.TEXT)
+            binding.fileNameView.typeface = LainUi.font(ctx)?.let { Typeface.create(it, Typeface.BOLD) }
+                ?: Typeface.DEFAULT_BOLD
+
             binding.metaView.text = meta(entry)
+            binding.metaView.setTextColor(LainUi.MUTED)
+            binding.metaView.typeface = LainUi.monoFont(ctx) ?: Typeface.MONOSPACE
+
             binding.videoBadge.visibility = if (entry.isVideo) View.VISIBLE else View.GONE
             binding.videoBadge.text = if (entry.isVideo) "▶ " + duration(entry.duration) else ""
             binding.selectedBadge.visibility = if (selected) View.VISIBLE else View.GONE
-            binding.root.alpha = if (selected) 0.75f else 1f
+            binding.root.alpha = if (selected) 0.9f else 1f
+            OrionChrome.wirePressAndSound(binding.root, "navigation")
             binding.root.setOnClickListener { onClicked(entry) }
-            binding.root.setOnLongClickListener { onLongClicked(entry); true }
+            binding.root.setOnLongClickListener {
+                onLongClicked(entry)
+                true
+            }
             loadThumbnailAsync(entry)
         }
 
@@ -87,26 +122,36 @@ class BlackBoxGalleryAdapter(
                     BitmapFactory.decodeFile(file.absolutePath, bounds)
                     var sample = 1
                     while (bounds.outWidth / (sample * 2) >= 320 && bounds.outHeight / (sample * 2) >= 320) sample *= 2
-                    val bmp = BitmapFactory.decodeFile(file.absolutePath,
-                        BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+                    val bmp = BitmapFactory.decodeFile(
+                        file.absolutePath,
+                        BitmapFactory.Options().apply { inSampleSize = sample }
+                    ) ?: return null
                     rotateByExif(file, bmp)
                 }
-            } catch (_: Throwable) { null }
+            } catch (_: Throwable) {
+                null
+            }
         }
 
         private fun rotateByExif(file: File, bmp: Bitmap): Bitmap {
             if (Build.VERSION.SDK_INT < 24) return bmp
             return try {
-                val deg = when (ExifInterface(file.absolutePath)
-                    .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+                val deg = when (
+                    ExifInterface(file.absolutePath)
+                        .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                ) {
                     ExifInterface.ORIENTATION_ROTATE_90 -> 90f
                     ExifInterface.ORIENTATION_ROTATE_180 -> 180f
                     ExifInterface.ORIENTATION_ROTATE_270 -> 270f
                     else -> 0f
                 }
-                if (deg == 0f) bmp else Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height,
-                    Matrix().apply { postRotate(deg) }, true)
-            } catch (_: Throwable) { bmp }
+                if (deg == 0f) bmp else Bitmap.createBitmap(
+                    bmp, 0, 0, bmp.width, bmp.height,
+                    Matrix().apply { postRotate(deg) }, true
+                )
+            } catch (_: Throwable) {
+                bmp
+            }
         }
 
         private fun meta(e: BlackBoxMediaEntry): String {

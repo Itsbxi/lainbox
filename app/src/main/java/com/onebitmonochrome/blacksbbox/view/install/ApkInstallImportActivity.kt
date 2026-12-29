@@ -7,9 +7,14 @@ import android.os.Bundle
 import android.util.Log
 import androidx.lifecycle.lifecycleScope
 import com.onebitmonochrome.blacksbbox.R
+import com.onebitmonochrome.blacksbbox.databinding.ActivityApkInstallImportBinding
+import com.onebitmonochrome.blacksbbox.util.LainSounds
+import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.LoadingActivity
 import com.onebitmonochrome.blacksbbox.view.gallery.BlackBoxGalleryUserPicker
+import com.onebitmonochrome.blacksbbox.view.patch.LainUi
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -17,12 +22,25 @@ import top.niunaijun.blackbox.BlackBoxCore
 
 class ApkInstallImportActivity : LoadingActivity() {
 
+    private val viewBinding: ActivityApkInstallImportBinding by inflate()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_apk_install_import)
+        setContentView(viewBinding.root)
+        OrionChrome.applyHeroAndSheet(
+            root = viewBinding.apkImportRoot,
+            heroCard = viewBinding.heroCard,
+            heroBadge = viewBinding.heroBadge,
+            heroTitle = viewBinding.heroTitle,
+            heroSubtitle = viewBinding.heroSubtitle,
+            sheetCard = viewBinding.contentCard,
+            applyBottomInsetTo = viewBinding.contentCard
+        )
+        viewBinding.apkInstallStatusText.setTextColor(LainUi.TEXT)
 
         val uris = extractApkUris(intent)
         if (uris.isEmpty()) {
+            LainSounds.play(this, "error")
             toast(R.string.apk_install_import_empty)
             finish()
             return
@@ -42,6 +60,7 @@ class ApkInstallImportActivity : LoadingActivity() {
             onCancelled = { finish() }
         )
         if (!shown) {
+            LainSounds.play(this, "error")
             toast(R.string.apk_install_import_failed)
             finish()
         }
@@ -74,6 +93,7 @@ class ApkInstallImportActivity : LoadingActivity() {
             hideLoading()
 
             if (successCount <= 0) {
+                LainSounds.play(this@ApkInstallImportActivity, "error")
                 if (lastError.isNullOrBlank()) {
                     toast(R.string.install_fail_no_msg)
                 } else {
@@ -83,6 +103,7 @@ class ApkInstallImportActivity : LoadingActivity() {
                 return@launch
             }
 
+            LainSounds.play(this@ApkInstallImportActivity, "success")
             toast(getString(R.string.apk_install_imported_count, successCount))
             finish()
         }

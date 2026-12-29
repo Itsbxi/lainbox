@@ -123,6 +123,12 @@ public class JarManager {
         for (JarConfig.JarDefinition jarDef : REQUIRED_JARS) {
             try {
                 processJarFile(context, jarDef);
+            } catch (java.io.FileNotFoundException e) {
+                if (jarDef.isRequired()) {
+                    Log.e(TAG, "Required JAR asset missing: " + jarDef.getAssetName(), e);
+                } else {
+                    Log.d(TAG, "Optional JAR asset not bundled, skipping: " + jarDef.getAssetName());
+                }
             } catch (Exception e) {
                 Log.e(TAG, "Failed to process JAR file: " + jarDef.getAssetName(), e);
                 
@@ -176,10 +182,9 @@ public class JarManager {
         String jarName = jarDef.getAssetName();
         InputStream inputStream = null;
         try {
-            
             inputStream = context.getAssets().open(jarName);
             if (inputStream == null) {
-                throw new IOException("Asset not found: " + jarName);
+                throw new java.io.FileNotFoundException("Asset not found: " + jarName);
             }
             
             

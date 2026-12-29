@@ -7,6 +7,7 @@ import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.databinding.ActivitySettingBinding
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 
 class SettingActivity : BaseActivity() {
 
@@ -16,17 +17,27 @@ class SettingActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         setContentView(viewBinding.root)
         initToolbar(viewBinding.toolbarLayout.toolbar, R.string.setting, true)
-        supportFragmentManager.beginTransaction()
+        OrionChrome.applyHeroAndSheet(
+            root = viewBinding.settingRoot,
+            toolbar = viewBinding.toolbarLayout.toolbar,
+            heroCard = viewBinding.heroCard,
+            heroBadge = viewBinding.heroBadge,
+            heroTitle = viewBinding.heroTitle,
+            heroSubtitle = viewBinding.heroSubtitle,
+            sheetCard = viewBinding.contentCard
+        )
+        if (savedInstanceState == null) {
+            supportFragmentManager.beginTransaction()
                 .replace(R.id.fragment, SettingFragment())
                 .commit()
+        }
     }
 
-    companion object{
-        fun start(context: Context){
-            val intent = Intent(context,SettingActivity::class.java)
+    companion object {
+        fun start(context: Context) {
+            val intent = Intent(context, SettingActivity::class.java)
             intent.action = Intent.ACTION_OPEN_DOCUMENT
             context.startActivity(intent)
         }
     }
-
 }

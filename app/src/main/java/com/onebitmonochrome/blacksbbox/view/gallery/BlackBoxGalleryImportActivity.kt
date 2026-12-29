@@ -7,9 +7,12 @@ import android.os.Bundle
 import androidx.lifecycle.lifecycleScope
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.databinding.ActivityBlackboxGalleryImportBinding
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.LoadingActivity
+import com.onebitmonochrome.blacksbbox.view.patch.LainUi
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -23,9 +26,20 @@ class BlackBoxGalleryImportActivity : LoadingActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(viewBinding.root)
+        OrionChrome.applyHeroAndSheet(
+            root = viewBinding.importRoot,
+            heroCard = viewBinding.heroCard,
+            heroBadge = viewBinding.heroBadge,
+            heroTitle = viewBinding.heroTitle,
+            heroSubtitle = viewBinding.heroSubtitle,
+            sheetCard = viewBinding.contentCard,
+            applyBottomInsetTo = viewBinding.contentCard
+        )
+        viewBinding.importStatusText.setTextColor(LainUi.TEXT)
 
         val uris = extractSharedUris(intent)
         if (uris.isEmpty()) {
+            LainSounds.play(this, "error")
             toast(R.string.blackbox_gallery_import_empty)
             finish()
             return
@@ -47,6 +61,7 @@ class BlackBoxGalleryImportActivity : LoadingActivity() {
             onCancelled = { finish() }
         )
         if (!shown) {
+            LainSounds.play(this, "error")
             toast(R.string.blackbox_gallery_import_failed)
             finish()
         }
@@ -59,7 +74,12 @@ class BlackBoxGalleryImportActivity : LoadingActivity() {
                 var successCount = 0
                 uris.forEach { uri ->
                     runCatching {
-                        BlackBoxMediaStore.importMedia(this@BlackBoxGalleryImportActivity, userId, uri, contentResolver.getType(uri))
+                        BlackBoxMediaStore.importMedia(
+                            this@BlackBoxGalleryImportActivity,
+                            userId,
+                            uri,
+                            contentResolver.getType(uri)
+                        )
                     }.onSuccess {
                         successCount += 1
                     }
@@ -72,10 +92,12 @@ class BlackBoxGalleryImportActivity : LoadingActivity() {
             }
             hideLoading()
             if (importedCount <= 0) {
+                LainSounds.play(this@BlackBoxGalleryImportActivity, "error")
                 toast(R.string.blackbox_gallery_import_failed)
                 finish()
                 return@launch
             }
+            LainSounds.play(this@BlackBoxGalleryImportActivity, "success")
             toast(getString(R.string.blackbox_gallery_imported_count, importedCount))
             BlackBoxGalleryActivity.start(this@BlackBoxGalleryImportActivity, userId)
             finish()

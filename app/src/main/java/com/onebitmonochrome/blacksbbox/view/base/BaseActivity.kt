@@ -48,13 +48,35 @@ open class BaseActivity : AppCompatActivity() {
         } catch (_: Exception) { }
     }
 
+    private var appliedAppearanceSignature: String? = null
+
+    private fun currentAppearanceSignature(): String {
+        return try {
+            val sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this)
+            "${sp.getString("ui_theme", "orion_light")}|${sp.getString("ui_palette", "orion")}|${sp.getInt("font_size_pct", 100)}"
+        } catch (_: Exception) {
+            "orion_light|orion|100"
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Lain variant + palette overlay before any inflation, so XML,
         // preference, dialog and sheet screens recolor with Look & feel.
+        appliedAppearanceSignature = currentAppearanceSignature()
         try {
             for (res in LainUi.overlayRes(this)) theme.applyStyle(res, true)
         } catch (_: Exception) { }
+        LainUi.apply(this)
+        try {
+            androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+            window.statusBarColor = Color.TRANSPARENT
+            window.navigationBarColor = Color.TRANSPARENT
+            val ic = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            ic.isAppearanceLightStatusBars = !LainUi.isDark
+            ic.isAppearanceLightNavigationBars = !LainUi.isDark
+        } catch (_: Exception) { }
         super.onCreate(savedInstanceState)
+        com.onebitmonochrome.blacksbbox.util.LainSounds.init(this)
         // Never inherit a faded/scaled decor from a theme-change animation:
         // that was the black-screen bug after switching themes.
         window.decorView.animate().cancel()
@@ -92,6 +114,11 @@ open class BaseActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        val latest = currentAppearanceSignature()
+        if (appliedAppearanceSignature != null && appliedAppearanceSignature != latest) {
+            recreate()
+            return
+        }
         styleContent()
         applyFullScreenPref()
         window.decorView.alpha = 1f

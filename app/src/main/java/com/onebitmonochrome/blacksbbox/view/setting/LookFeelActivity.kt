@@ -46,7 +46,7 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(36))
+            setPadding(dp(14), dp(14), dp(14), dp(28))
         }
 
         fun text(t: String, size: Float, color: Int, bold: Boolean = false) =
@@ -62,12 +62,17 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(28); bottomMargin = dp(10)
+                topMargin = dp(20); bottomMargin = dp(10)
             }
         }
         fun groupCard(): LinearLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = LainUi.round(this@LookFeelActivity, LainUi.PILL_BG, 28)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(24).toFloat()
+                setColor(LainUi.CARD_INNER)
+                setStroke(dp(1), LainUi.STROKE)
+            }
             setPadding(dp(6), dp(6), dp(6), dp(6))
         }
         fun divider(): View = View(this).apply {
@@ -78,31 +83,29 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                 leftMargin = dp(74); rightMargin = dp(14)
             }
         }
-        // Reference row: lavender circle icon, title, subtitle, end slot.
         fun row(glyph: String, title: String, sub: String): LinearLayout {
             val line = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(13), dp(14), dp(13))
+                minimumHeight = dp(56)
+                setPadding(dp(14), dp(12), dp(14), dp(12))
             }
             line.addView(TextView(this).apply {
                 text = glyph; textSize = 17f; gravity = Gravity.CENTER
-                setTextColor(LainUi.ACCENT)
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (LainUi.isDark) Color.rgb(62, 52, 110)
-                        else Color.rgb(225, 212, 252))
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(46), dp(46))
+                setTextColor(LainUi.ON_LIME)
+                background = com.onebitmonochrome.blacksbbox.view.ui.SquircleDrawable(
+                    LainUi.LIME, 4, false
+                )
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44))
             })
             val texts = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(16), 0, dp(8), 0)
+                setPadding(dp(14), 0, dp(8), 0)
                 layoutParams = LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
-            texts.addView(text(title, 16.5f, LainUi.TEXT))
-            texts.addView(text(sub, 13f, LainUi.MUTED))
+            texts.addView(text(title, 16f, LainUi.TEXT, true))
+            texts.addView(text(sub, 12.5f, LainUi.MUTED))
             line.addView(texts)
             return line
         }
@@ -128,36 +131,10 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                 }
             }
 
-        // ---- Header: back, big title, subtitle, morphing blob ----
-        root.addView(TextView(this).apply {
-            text = "←"; textSize = 24f; setTextColor(LainUi.TEXT)
-            setPadding(0, dp(6), dp(20), dp(2)); isClickable = true
-            setOnClickListener {
-                com.onebitmonochrome.blacksbbox.util.LainSounds.play(this@LookFeelActivity, "navigation")
-                finish()
-            }
-        })
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        val headerTexts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        headerTexts.addView(text("Look & feel", 34f, LainUi.TEXT))
-        headerTexts.addView(text("Theme, font, motion and density",
-            15f, LainUi.MUTED))
-        header.addView(headerTexts)
-        header.addView(MorphingLoaderView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(72), dp(72))
-        })
-        root.addView(header)
-        LainUi.enter(header, 30L)
-
         // ---- Language ----
-        root.addView(section("Language"))
+        root.addView(section("Language & Type").apply {
+            (layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin = dp(4)
+        })
         val langCard = groupCard()
         val langNames = linkedMapOf(
             "" to "System default", "en" to "English",
@@ -166,10 +143,14 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
         val langRow = row("文A", "Language", langNames[curLang] ?: "System default")
         langRow.addView(chevron())
         langRow.isClickable = true
+        langRow.isFocusable = true
+        LainUi.press(langRow)
         langRow.setOnClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "tap")
             val keys = langNames.keys.toList()
-            AlertDialog.Builder(this).setTitle("Language")
+            val dlg = AlertDialog.Builder(this).setTitle("Language")
                 .setItems(langNames.values.toTypedArray()) { _, which ->
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "success")
                     val tag = keys[which]
                     sp.edit().putString("app_language", tag).apply()
                     try {
@@ -180,6 +161,7 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                                 .forLanguageTags(tag))
                     } catch (_: Exception) { recreate() }
                 }.show()
+            com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg)
         }
         langCard.addView(langRow)
         langCard.addView(divider())
@@ -188,13 +170,18 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             if (fontPct == 100) "Default" else "Scaled")
         fontRow.addView(chevron("$fontPct%"))
         fontRow.isClickable = true
+        fontRow.isFocusable = true
+        LainUi.press(fontRow)
         fontRow.setOnClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "tap")
             val options = intArrayOf(85, 100, 115, 130)
-            AlertDialog.Builder(this).setTitle("Font size")
+            val dlg = AlertDialog.Builder(this).setTitle("Font size")
                 .setItems(options.map { "$it%" }.toTypedArray()) { _, which ->
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "success")
                     sp.edit().putInt("font_size_pct", options[which]).apply()
                     recreate()
                 }.show()
+            com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg)
         }
         langCard.addView(fontRow)
         root.addView(langCard)
@@ -203,7 +190,7 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
         // ---- Theme phone previews ----
         root.addView(section("Theme"))
         val themeCard = groupCard().apply {
-            setPadding(dp(14), dp(16), dp(14), dp(12))
+            setPadding(dp(12), dp(16), dp(12), dp(12))
         }
         val themeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -219,9 +206,11 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
+                minimumHeight = dp(48)
                 layoutParams = LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                 isClickable = true
+                isFocusable = true
                 setOnClickListener { if (!selected) applyTheme(value) }
             }
             val phone = LinearLayout(this).apply {
@@ -231,10 +220,10 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                     cornerRadius = dp(16).toFloat()
                     setColor(phoneBg)
                     setStroke(dp(if (selected) 3 else 1),
-                        if (selected) LainUi.BLUE else LainUi.STROKE)
+                        if (selected) LainUi.LIME else LainUi.STROKE)
                 }
                 setPadding(dp(7), dp(10), dp(7), dp(10))
-                layoutParams = LinearLayout.LayoutParams(dp(54), dp(92))
+                layoutParams = LinearLayout.LayoutParams(dp(52), dp(88))
             }
             val tiles = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -244,10 +233,9 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                 layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
             })
             tiles.addView(View(this).apply {
-                background = LainUi.round(this@LookFeelActivity,
-                    Color.rgb(168, 224, 120), 6)
+                background = LainUi.round(this@LookFeelActivity, LainUi.LIME, 6)
                 layoutParams = LinearLayout.LayoutParams(dp(16), dp(16)).apply {
-                    leftMargin = dp(5)
+                    leftMargin = dp(4)
                 }
             })
             phone.addView(tiles)
@@ -255,20 +243,20 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                 phone.addView(View(this).apply {
                     background = LainUi.round(this@LookFeelActivity,
                         Color.argb(140, 150, 148, 175), 4)
-                    layoutParams = LinearLayout.LayoutParams(dp(34), dp(5))
+                    layoutParams = LinearLayout.LayoutParams(dp(32), dp(5))
                         .apply { topMargin = dp(7) }
                 })
             }
             phone.addView(View(this).apply {
                 background = LainUi.round(this@LookFeelActivity,
                     Color.rgb(201, 197, 250), 8)
-                layoutParams = LinearLayout.LayoutParams(dp(38), dp(13))
+                layoutParams = LinearLayout.LayoutParams(dp(36), dp(12))
                     .apply { topMargin = dp(10) }
             })
             cell.addView(phone)
             cell.addView(text(
-                if (selected) "$label  ✓" else label, 13.5f,
-                if (selected) LainUi.BLUE else LainUi.MUTED, selected).apply {
+                if (selected) "$label ✓" else label, 12.5f,
+                if (selected) LainUi.ACCENT else LainUi.MUTED, selected).apply {
                 setPadding(0, dp(8), 0, 0)
             })
             LainUi.press(cell)
@@ -279,12 +267,28 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
         LainUi.enter(themeCard, 140L)
 
         // ---- Palette ----
-        root.addView(section("Palette"))
-        val paletteCard = groupCard().apply {
-            setPadding(dp(14), dp(16), dp(14), dp(12))
-        }
-        val paletteRow = LinearLayout(this).apply {
+        val curPalette = sp.getString("ui_palette", "orion") ?: "orion"
+        root.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(20); bottomMargin = dp(10)
+            }
+            addView(text("Palette", 15f, LainUi.ACCENT, true).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
+                )
+            })
+            addView(text(LainUi.paletteLabel(curPalette), 11.5f, LainUi.ON_LIME, true).apply {
+                background = LainUi.round(this@LookFeelActivity, LainUi.LIME, 999)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            })
+        })
+        val paletteCard = groupCard().apply {
+            setPadding(dp(10), dp(16), dp(10), dp(14))
         }
         val palettes = listOf(
             Triple("orion", "Orion",
@@ -292,46 +296,76 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
                     Color.rgb(183, 243, 77), Color.rgb(226, 223, 255))),
             Triple("ocean", "Ocean",
                 intArrayOf(Color.rgb(14, 116, 144), Color.rgb(207, 239, 248),
-                    Color.rgb(178, 80, 95), Color.rgb(207, 239, 248))),
+                    Color.rgb(122, 228, 245), Color.rgb(207, 239, 248))),
             Triple("forest", "Forest",
                 intArrayOf(Color.rgb(33, 96, 54), Color.rgb(215, 241, 223),
-                    Color.rgb(150, 105, 35), Color.rgb(215, 241, 223))),
+                    Color.rgb(118, 232, 152), Color.rgb(215, 241, 223))),
             Triple("sunset", "Sunset",
                 intArrayOf(Color.rgb(190, 90, 30), Color.rgb(251, 228, 205),
-                    Color.rgb(120, 80, 190), Color.rgb(251, 228, 205))),
+                    Color.rgb(255, 204, 102), Color.rgb(251, 228, 205))),
             Triple("rose", "Rose",
                 intArrayOf(Color.rgb(178, 60, 120), Color.rgb(245, 216, 246),
-                    Color.rgb(90, 130, 200), Color.rgb(245, 216, 246))))
-        val curPalette = sp.getString("ui_palette", "orion") ?: "orion"
-        palettes.forEach { (value, label, cols) ->
-            val selected = value == curPalette
-            val cell = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                layoutParams = LinearLayout.LayoutParams(
-                    0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                isClickable = true
-                setOnClickListener {
-                    if (!selected) {
-                        com.onebitmonochrome.blacksbbox.util.LainSounds
-                            .play(this@LookFeelActivity, "success")
-                        sp.edit().putString("ui_palette", value).apply()
-                        recreate()
-                    }
+                    Color.rgb(255, 168, 214), Color.rgb(245, 216, 246))),
+            Triple("crimson", "Crimson",
+                intArrayOf(Color.rgb(200, 35, 60), Color.rgb(255, 217, 223),
+                    Color.rgb(255, 148, 114), Color.rgb(255, 217, 223))),
+            Triple("violet", "Violet",
+                intArrayOf(Color.rgb(124, 58, 237), Color.rgb(237, 229, 255),
+                    Color.rgb(226, 168, 255), Color.rgb(237, 229, 255))),
+            Triple("cyber", "Cyber",
+                intArrayOf(Color.rgb(0, 119, 182), Color.rgb(211, 244, 255),
+                    Color.rgb(77, 255, 184), Color.rgb(211, 244, 255))),
+            Triple("amber", "Amber",
+                intArrayOf(Color.rgb(180, 83, 9), Color.rgb(254, 240, 199),
+                    Color.rgb(253, 224, 71), Color.rgb(254, 240, 199))),
+            Triple("mono", "Mono",
+                intArrayOf(Color.rgb(46, 49, 66), Color.rgb(228, 230, 238),
+                    Color.rgb(222, 228, 242), Color.rgb(228, 230, 238)))
+        )
+        palettes.chunked(5).forEachIndexed { rowIdx, chunk ->
+            val paletteRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                if (rowIdx > 0) {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = dp(12) }
                 }
             }
-            cell.addView(View(this).apply {
-                background = PaletteDrawable(cols, selected)
-                layoutParams = LinearLayout.LayoutParams(dp(58), dp(58))
-            })
-            cell.addView(text(label, 13.5f,
-                if (selected) LainUi.BLUE else LainUi.MUTED, selected).apply {
-                setPadding(0, dp(8), 0, 0)
-            })
-            LainUi.press(cell)
-            paletteRow.addView(cell)
+            chunk.forEach { (value, label, cols) ->
+                val selected = value == curPalette
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    minimumHeight = dp(48)
+                    layoutParams = LinearLayout.LayoutParams(
+                        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = "$label color palette"
+                    setOnClickListener {
+                        if (!selected) {
+                            com.onebitmonochrome.blacksbbox.util.LainSounds
+                                .play(this@LookFeelActivity, "success")
+                            sp.edit().putString("ui_palette", value).apply()
+                            recreate()
+                        }
+                    }
+                }
+                cell.addView(View(this).apply {
+                    background = PaletteDrawable(cols, selected)
+                    layoutParams = LinearLayout.LayoutParams(dp(50), dp(50))
+                })
+                cell.addView(text(label, 12f,
+                    if (selected) LainUi.ACCENT else LainUi.MUTED, selected).apply {
+                    setPadding(0, dp(7), 0, 0)
+                    maxLines = 1
+                })
+                LainUi.press(cell)
+                paletteRow.addView(cell)
+            }
+            paletteCard.addView(paletteRow)
         }
-        paletteCard.addView(paletteRow)
         root.addView(paletteCard)
         LainUi.enter(paletteCard, 200L)
 
@@ -349,7 +383,7 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
         })
         colorCard.addView(materialRow)
         colorCard.addView(divider())
-        val fontRow2 = row("A", "Font", "Space Grotesk")
+        val fontRow2 = row("A", "Font", "Space Grotesk & JetBrains Mono")
         fontRow2.addView(text("Aa  ›", 17f, LainUi.MUTED))
         colorCard.addView(fontRow2)
         root.addView(colorCard)
@@ -360,8 +394,8 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
         root.addView(text(
             "Auto picks Balanced for this phone. Lite stops decorative " +
                 "motion, Boost keeps more images ready.",
-            13.5f, LainUi.MUTED).apply {
-            setPadding(0, 0, 0, dp(12))
+            13f, LainUi.MUTED).apply {
+            setPadding(0, 0, 0, dp(10))
         })
         val perfRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -371,21 +405,29 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             "balanced" to "Balanced", "boost" to "Boost").forEachIndexed { i, (v, label) ->
             val selected = v == curPerf
             perfRow.addView(TextView(this).apply {
-                text = label; textSize = 15f; gravity = Gravity.CENTER
-                setTextColor(if (selected) Color.WHITE else LainUi.TEXT)
-                typeface = LainUi.font(this@LookFeelActivity)
-                background = LainUi.round(this@LookFeelActivity,
-                    if (selected) LainUi.BLUE else LainUi.PILL_BG, 999)
-                setPadding(0, dp(13), 0, dp(13))
+                text = label; textSize = 14.5f; gravity = Gravity.CENTER
+                setTextColor(if (selected) LainUi.ON_LIME else LainUi.TEXT)
+                typeface = LainUi.font(this@LookFeelActivity)?.let {
+                    if (selected) Typeface.create(it, Typeface.BOLD) else it
+                }
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(999).toFloat()
+                    setColor(if (selected) LainUi.LIME else LainUi.CARD_INNER)
+                    setStroke(dp(1), if (selected) LainUi.BLUE else LainUi.STROKE)
+                }
+                minimumHeight = dp(48)
+                setPadding(dp(4), dp(12), dp(4), dp(12))
                 layoutParams = LinearLayout.LayoutParams(
                     0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
                     if (i > 0) leftMargin = dp(8)
                 }
                 isClickable = true
+                isFocusable = true
                 LainUi.press(this)
                 setOnClickListener {
                     com.onebitmonochrome.blacksbbox.util.LainSounds
-                        .play(this@LookFeelActivity, "tap")
+                        .play(this@LookFeelActivity, "success")
                     sp.edit().putString("perf_mode", v)
                         .putBoolean("disable_animations", v == "lite")
                         .putBoolean("smooth_motion", v != "lite")
@@ -410,11 +452,12 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
         }
         motionRow("⌁", "Haptic feedback",
             "Tactile taps on buttons and toggles", "haptic_feedback", true)
-        // Sound effects with inline volume slider.
         val soundRow = row("♫", "Sound effects",
-            "${sp.getInt("sound_volume", 70)}% volume · customize per action")
+            "${sp.getInt("sound_volume", 75)}% volume · customize per action")
         soundRow.addView(chevron())
         soundRow.isClickable = true
+        soundRow.isFocusable = true
+        LainUi.press(soundRow)
         soundRow.setOnClickListener {
             com.onebitmonochrome.blacksbbox.util.LainSounds
                 .play(this, "navigation")
@@ -423,14 +466,16 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
         motionCard.addView(soundRow)
         val soundSlider = Slider(this).apply {
             valueFrom = 0f; valueTo = 100f; stepSize = 5f
-            value = sp.getInt("sound_volume", 70).toFloat()
+            value = sp.getInt("sound_volume", 75).toFloat()
             trackHeight = dp(10); thumbRadius = dp(12)
             trackActiveTintList =
                 android.content.res.ColorStateList.valueOf(LainUi.BLUE)
             trackInactiveTintList =
-                android.content.res.ColorStateList.valueOf(LainUi.CARD_INNER)
+                android.content.res.ColorStateList.valueOf(LainUi.CARD)
             thumbTintList =
-                android.content.res.ColorStateList.valueOf(LainUi.BLUE)
+                android.content.res.ColorStateList.valueOf(LainUi.LIME)
+            thumbStrokeColor = android.content.res.ColorStateList.valueOf(LainUi.BLUE)
+            thumbStrokeWidth = dp(2).toFloat()
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -474,7 +519,6 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             "orion", null -> "girl"
             else -> sp.getString("app_icon", "girl")
         }
-        // value, label, preview icon resource, launcher alias class
         listOf<Array<Any>>(
             arrayOf<Any>("girl", "Lain Girl",
                 com.onebitmonochrome.blacksbbox.R.mipmap.lainbox_ic_launcher,
@@ -505,15 +549,20 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                background = LainUi.round(this@LookFeelActivity,
-                    if (selected) LainUi.CARD_INNER else LainUi.PILL_BG, 28)
-                setPadding(dp(22), dp(20), dp(22), dp(18))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(24).toFloat()
+                    setColor(if (selected) LainUi.BLUE else LainUi.CARD_INNER)
+                    setStroke(dp(1), if (selected) LainUi.LIME else LainUi.STROKE)
+                }
+                setPadding(dp(20), dp(18), dp(20), dp(16))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    if (i > 0) leftMargin = dp(12)
+                    if (i > 0) leftMargin = dp(10)
                 }
                 isClickable = true
+                isFocusable = true
                 setOnClickListener {
                     if (!selected) {
                         switchAppIcon(v)
@@ -526,13 +575,14 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             }
             card.addView(android.widget.ImageView(this).apply {
                 setImageResource(iconRes)
-                layoutParams = LinearLayout.LayoutParams(dp(64), dp(64))
+                layoutParams = LinearLayout.LayoutParams(dp(60), dp(60))
             })
-            card.addView(text(label, 15.5f, LainUi.TEXT).apply {
-                setPadding(0, dp(12), 0, 0)
+            card.addView(text(label, 15f,
+                if (selected) Color.WHITE else LainUi.TEXT, selected).apply {
+                setPadding(0, dp(10), 0, 0)
             })
             card.addView(text(if (selected) "In use" else "Tap to use",
-                12.5f, LainUi.MUTED))
+                12f, if (selected) LainUi.LIME else LainUi.MUTED))
             LainUi.press(card)
             iconRow.addView(card)
         }
@@ -555,15 +605,20 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             val card = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
-                background = LainUi.round(this@LookFeelActivity,
-                    if (selected) LainUi.LIME else LainUi.PILL_BG, 28)
-                setPadding(dp(30), dp(20), dp(30), dp(18))
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = dp(24).toFloat()
+                    setColor(if (selected) LainUi.LIME else LainUi.CARD_INNER)
+                    setStroke(dp(1), if (selected) LainUi.BLUE else LainUi.STROKE)
+                }
+                setPadding(dp(26), dp(18), dp(26), dp(16))
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                    if (i > 0) leftMargin = dp(12)
+                    if (i > 0) leftMargin = dp(10)
                 }
                 isClickable = true
+                isFocusable = true
                 setOnClickListener {
                     com.onebitmonochrome.blacksbbox.util.LainSounds
                         .play(this@LookFeelActivity, "success")
@@ -573,12 +628,12 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             }
             val fg = if (selected) LainUi.ON_LIME else LainUi.TEXT
             val fgSub = if (selected) LainUi.ON_LIME else LainUi.MUTED
-            card.addView(text("▦  ▭  ▭  ⟨⟩", 15f, fgSub))
+            card.addView(text("▦  ▭  ▭  ⟨⟩", 14.5f, fgSub))
             card.addView(text(label, 15.5f, fg, selected).apply {
-                setPadding(0, dp(16), 0, 0)
+                setPadding(0, dp(14), 0, 0)
             })
             card.addView(text(if (selected) "In use" else "Tap to use",
-                12.5f, fgSub))
+                12f, fgSub))
             LainUi.press(card)
             dockRow.addView(card)
         }
@@ -587,7 +642,7 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
 
         root.addView(section("Dock size"))
         val dockCard = groupCard().apply {
-            setPadding(dp(20), dp(18), dp(20), dp(16))
+            setPadding(dp(18), dp(16), dp(18), dp(14))
         }
         val dockPct = text("", 14f, LainUi.TEXT, true).apply {
             gravity = Gravity.CENTER
@@ -599,12 +654,16 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
             trackActiveTintList =
                 android.content.res.ColorStateList.valueOf(LainUi.BLUE)
             trackInactiveTintList =
-                android.content.res.ColorStateList.valueOf(LainUi.CARD_INNER)
+                android.content.res.ColorStateList.valueOf(LainUi.CARD)
             thumbTintList =
-                android.content.res.ColorStateList.valueOf(LainUi.BLUE)
-            addOnChangeListener { _, v, _ ->
+                android.content.res.ColorStateList.valueOf(LainUi.LIME)
+            thumbStrokeColor = android.content.res.ColorStateList.valueOf(LainUi.BLUE)
+            thumbStrokeWidth = dp(2).toFloat()
+            addOnChangeListener { _, v, fromUser ->
                 dockPct.text = "${v.toInt()}%"
                 sp.edit().putInt("dock_size_pct", v.toInt()).apply()
+                if (fromUser) com.onebitmonochrome.blacksbbox.util.LainSounds
+                    .play(this@LookFeelActivity, "volume_adjust")
             }
         }
         dockPct.text = "${dockSlider.value.toInt()}%"
@@ -626,10 +685,21 @@ class LookFeelActivity : com.onebitmonochrome.blacksbbox.view.base.BaseActivity(
         root.addView(dockCard)
         LainUi.enter(dockCard, 500L)
 
-        setContentView(ScrollView(this).apply {
-            background = LainUi.screenBackground(this@LookFeelActivity)
+        val scroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
             addView(root)
-        })
+        }
+        setContentView(
+            com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.wrapProgrammaticScreen(
+                activity = this,
+                title = "Look & feel",
+                badgeText = "ORION STUDIO",
+                heroTitle = "Look & feel",
+                heroSubtitle = "Theme, palette, icons & retro audio",
+                content = scroll,
+                "♫" to { SoundEffectsActivity.start(this) }
+            )
+        )
     }
 
     /** Enable exactly one launcher alias; launcher icon changes

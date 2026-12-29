@@ -60,6 +60,11 @@ android {
         textReport false
         checkOnly 'NewApi', 'InlinedApi'
     }
+    sourceSets {
+        main {
+            assets.srcDir(layout.buildDirectory.dir("generated/blackboxJarAssets").get().asFile)
+        }
+    }
 }
 
 
@@ -235,4 +240,84 @@ tasks.register('buildPatchEngineDex') {
                 .text = "${hex}  ${dest.name}\n"
         logger.lifecycle("Engine dex: ${dest} sha256=${hex}")
     }
+}
+
+def blackBoxJarAssetsDir = layout.buildDirectory.dir("generated/blackboxJarAssets")
+
+tasks.register('generateBlackBoxJarAssets') {
+    outputs.dir(blackBoxJarAssetsDir)
+    doLast {
+        def outDir = blackBoxJarAssetsDir.get().asFile
+        outDir.mkdirs()
+        def emptyJarFile = new File(outDir, 'empty.jar')
+
+        def workDir = layout.buildDirectory.dir('tmp/empty-jar-gen').get().asFile
+        def srcDir = new File(workDir, 'src/top/niunaijun/blackbox/empty')
+        def clsDir = new File(workDir, 'classes')
+        def dexDir = new File(workDir, 'dex')
+        srcDir.mkdirs()
+        clsDir.mkdirs()
+        dexDir.mkdirs()
+
+        def stubJava = new File(srcDir, 'EmptyDexStub.java')
+        stubJava.text = 'package top.niunaijun.blackbox.empty;\npublic final class EmptyDexStub {}\n'
+
+        def compiler = javax.tools.ToolProvider.getSystemJavaCompiler()
+        if (compiler == null) {
+            throw new GradleException('System JavaCompiler unavailable to build empty.jar')
+        }
+        int rc = compiler.run(
+                null, null, null,
+                '-source', '11', '-target', '11', '-Xlint:-options',
+                '-d', clsDir.absolutePath,
+                stubJava.absolutePath
+        )
+        if (rc != 0) {
+            throw new GradleException("Failed to compile EmptyDexStub.java (exit=$rc)")
+        }
+
+        def sdkDir = System.getenv('ANDROID_HOME') ?: System.getenv('ANDROID_SDK_ROOT')
+        if (!sdkDir) throw new GradleException('Android SDK not found')
+        def buildTools = new File(sdkDir, 'build-tools')
+                .listFiles()?.findAll { it.isDirectory() }
+                ?.sort { it.name }?.last()
+        def d8 = new File(buildTools, 'd8')
+        if (!d8.isFile()) throw new GradleException("d8 not found: $d8")
+        def androidJar = new File(sdkDir,
+                "platforms/android-${rootProject.ext.compileSdkVersion}/android.jar")
+        def stubClass = new File(clsDir, 'top/niunaijun/blackbox/empty/EmptyDexStub.class')
+
+        def proc = new ProcessBuilder(
+                d8.absolutePath,
+                '--min-api', '21',
+                '--lib', androidJar.absolutePath,
+                '--output', dexDir.absolutePath,
+                stubClass.absolutePath
+        ).redirectErrorStream(true).start()
+        def d8Out = proc.inputStream.text
+        int d8Rc = proc.waitFor()
+        if (d8Rc != 0) {
+            throw new GradleException("d8 failed (exit=$d8Rc): $d8Out")
+        }
+
+        def dexFile = new File(dexDir, 'classes.dex')
+        if (!dexFile.isFile()) {
+            throw new GradleException('d8 produced no classes.dex for empty.jar')
+        }
+
+        def manifest = new java.util.jar.Manifest()
+        manifest.mainAttributes.put(java.util.jar.Attributes.Name.MANIFEST_VERSION, '1.0')
+        new java.util.jar.JarOutputStream(new FileOutputStream(emptyJarFile), manifest).withCloseable { jos ->
+            def entry = new java.util.jar.JarEntry('classes.dex')
+            entry.time = 0L
+            jos.putNextEntry(entry)
+            jos.write(dexFile.bytes)
+            jos.closeEntry()
+        }
+        logger.lifecycle("Generated empty.jar asset: ${emptyJarFile} (${emptyJarFile.length()} bytes)")
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn('generateBlackBoxJarAssets')
 }

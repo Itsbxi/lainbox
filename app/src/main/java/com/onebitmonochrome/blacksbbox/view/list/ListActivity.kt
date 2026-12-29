@@ -16,10 +16,12 @@ import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.bean.InstalledAppBean
 import com.onebitmonochrome.blacksbbox.databinding.ActivityListBinding
 import com.onebitmonochrome.blacksbbox.util.InjectionUtil
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
 import com.onebitmonochrome.blacksbbox.view.gallery.BlackBoxGuestGalleryInstaller
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -40,21 +42,38 @@ class ListActivity : BaseActivity() {
         setContentView(viewBinding.root)
 
         initToolbar(viewBinding.toolbarLayout.toolbar, R.string.installed_app, true)
+        OrionChrome.applyHeroAndSheet(
+            root = viewBinding.listRoot,
+            toolbar = viewBinding.toolbarLayout.toolbar,
+            heroCard = viewBinding.heroCard,
+            heroBadge = viewBinding.heroBadge,
+            heroTitle = viewBinding.heroTitle,
+            heroSubtitle = viewBinding.heroSubtitle,
+            sheetCard = viewBinding.contentCard
+        )
+        viewBinding.heroBadge.text = "CLONE"
+        viewBinding.heroTitle.setText(R.string.installed_app)
+        viewBinding.heroSubtitle.text = "Select an app or APK to install"
 
         mAdapter =
                 RVAdapter<InstalledAppBean>(this, ListAdapter())
                         .bind(viewBinding.recyclerView)
                         .setItemClickListener { _, item, _ ->
                         if (item.packageName == BlackBoxGuestGalleryInstaller.PACKAGE_NAME) {
+                            LainSounds.play(this, "tap")
                             val uid = intent.getIntExtra("userID", 0)
                             CoroutineScope(Dispatchers.Main).launch {
                                 val ok = withContext(Dispatchers.IO) {
                                     BlackBoxGuestGalleryInstaller.ensureInstalled(this@ListActivity, uid)
                                 }
+                                LainSounds.play(this@ListActivity, if (ok) "success" else "error")
                                 toast(if (ok) "✓ Gallery added to User $uid" else "Could not add gallery to User $uid")
                                 if (ok) finish()
                             }
-                        } else finishWithResult(item.packageName)
+                        } else {
+                            LainSounds.play(this, "success")
+                            finishWithResult(item.packageName)
+                        }
                     }
 
         viewBinding.recyclerView.layoutManager = LinearLayoutManager(this)
@@ -64,6 +83,18 @@ class ListActivity : BaseActivity() {
     }
 
     private fun initSearchView() {
+        viewBinding.searchView.setOnSearchViewListener(object : SimpleSearchView.SearchViewListener {
+            override fun onSearchViewShown() {
+                LainSounds.play(this@ListActivity, "navigation")
+            }
+
+            override fun onSearchViewClosed() {
+                LainSounds.play(this@ListActivity, "navigation")
+            }
+
+            override fun onSearchViewShownAnimation() = Unit
+            override fun onSearchViewClosedAnimation() = Unit
+        })
         viewBinding.searchView.setOnQueryTextListener(
                 object : SimpleSearchView.OnQueryTextListener {
                     override fun onQueryTextChange(newText: String): Boolean {
@@ -72,11 +103,13 @@ class ListActivity : BaseActivity() {
                     }
 
                     override fun onQueryTextCleared(): Boolean {
+                        LainSounds.play(this@ListActivity, "tap")
                         filterApp("")
                         return true
                     }
 
                     override fun onQueryTextSubmit(query: String): Boolean {
+                        LainSounds.play(this@ListActivity, "tap")
                         return true
                     }
                 }
@@ -112,6 +145,7 @@ class ListActivity : BaseActivity() {
                         BlackBoxGuestGalleryInstaller.PACKAGE_NAME, "", galleryInstalled
                     )
                 ) + it.filter { a -> a.packageName != BlackBoxGuestGalleryInstaller.PACKAGE_NAME }
+                viewBinding.heroSubtitle.text = "${this.appList.size} installable apps · User $uid"
                 viewBinding.searchView.setQuery("", false)
                 filterApp("")
                 if (this.appList.isNotEmpty()) {
@@ -135,6 +169,7 @@ class ListActivity : BaseActivity() {
     private val openDocumentedResult =
             registerForActivityResult(ActivityResultContracts.GetContent()) {
                 it?.run {
+                    LainSounds.play(this@ListActivity, "success")
                     val raw = it.toString()
                     val fixed =
                             when {
@@ -158,14 +193,17 @@ class ListActivity : BaseActivity() {
 
     override fun onBackPressed() {
         if (viewBinding.searchView.isSearchOpen) {
+            LainSounds.play(this, "navigation")
             viewBinding.searchView.closeSearch()
         } else {
+            LainSounds.play(this, "navigation")
             super.onBackPressed()
         }
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         if (item.itemId == R.id.list_choose) {
+            LainSounds.play(this, "tap")
             // Allow .apk and bundle-based installers (.apks) to be selectable. We validate at install time.
             openDocumentedResult.launch("*/*")
         }
@@ -179,11 +217,6 @@ class ListActivity : BaseActivity() {
 
         return true
     }
-
-    // No onStop observer teardown: removing observers there left a
-    // dead list when the user returned from the background (onStart
-    // without onCreate never re-registered them). Observers bound to
-    // this activity are removed by the lifecycle automatically.
 
     companion object {
         fun start(context: Context) {

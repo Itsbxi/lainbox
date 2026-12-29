@@ -7,15 +7,16 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.widget.AdapterView
-import java.security.SecureRandom
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.databinding.ActivityDeviceSpoofingBinding
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
+import top.niunaijun.blackbox.core.tor.TorManager
 import top.niunaijun.blackbox.fake.device.DeviceSpoofManager
 import top.niunaijun.blackbox.fake.device.DeviceSpoofProfile
-import top.niunaijun.blackbox.core.tor.TorManager
 import top.niunaijun.blackbox.fake.device.NetworkSpoofManager
 import java.net.Authenticator
 import java.net.HttpURLConnection
@@ -23,6 +24,7 @@ import java.net.InetSocketAddress
 import java.net.PasswordAuthentication
 import java.net.Proxy
 import java.net.URL
+import java.security.SecureRandom
 import java.util.TimeZone
 
 class DeviceSpoofingActivity : BaseActivity() {
@@ -36,6 +38,7 @@ class DeviceSpoofingActivity : BaseActivity() {
         }
     }
     private var selectedCountryPreset = "us"
+    private var suppressSpinnerSfx = false
     private val countryPresetCodes = listOf("us", "gb", "de", "fr", "ca", "au", "jp", "ae", "custom")
     // Must match @array/net_spoofing_timezones; index 0 = real timezone.
     private val timezoneIds = listOf(
@@ -49,13 +52,43 @@ class DeviceSpoofingActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         setContentView(viewBinding.root)
         initToolbar(viewBinding.toolbarLayout.toolbar, R.string.device_spoofing, true)
+        applyOrionTheme()
         bindCurrentProfile()
         initActions()
     }
 
+    private fun applyOrionTheme() {
+        OrionChrome.applyHeroAndSheet(
+            root = viewBinding.spoofRoot,
+            toolbar = viewBinding.toolbarLayout.toolbar,
+            heroCard = viewBinding.heroCard,
+            heroBadge = viewBinding.heroBadge,
+            heroTitle = viewBinding.heroTitle,
+            heroSubtitle = viewBinding.heroSubtitle,
+            sheetCard = viewBinding.contentCard
+        )
+        viewBinding.heroSubtitle.text = "User ${currentUserID()} · Device, SIM, proxy & Tor"
+        OrionChrome.styleCard(viewBinding.cardDevice, OrionChrome.CardRole.INDIGO_SOFT, 24)
+        OrionChrome.styleCard(viewBinding.cardSim, OrionChrome.CardRole.SURFACE, 24)
+        OrionChrome.styleCard(viewBinding.cardIp, OrionChrome.CardRole.INDIGO_SOFT, 24)
+        OrionChrome.styleCard(viewBinding.cardProxy, OrionChrome.CardRole.SURFACE, 24)
+        OrionChrome.styleCard(viewBinding.cardTor, OrionChrome.CardRole.LIME_SOFT, 24)
+        OrionChrome.styleCard(viewBinding.cardTz, OrionChrome.CardRole.SURFACE, 24)
+
+        OrionChrome.stylePillButton(viewBinding.acceptChangeButton, primaryLime = true)
+        OrionChrome.stylePillButton(viewBinding.samsungPresetButton, primaryIndigo = true)
+        OrionChrome.stylePillButton(viewBinding.resetDefaultsButton)
+        OrionChrome.stylePillButton(viewBinding.randomizeImsiButton)
+        OrionChrome.stylePillButton(viewBinding.randomizeIccidButton)
+        OrionChrome.stylePillButton(viewBinding.testProxyButton)
+        OrionChrome.stylePillButton(viewBinding.testTorButton)
+    }
+
     private fun bindCurrentProfile() {
+        suppressSpinnerSfx = true
         fillFields(DeviceSpoofManager.getProfile(currentUserID()))
         fillNetworkFields(NetworkSpoofManager.getProfile(currentUserID()))
+        viewBinding.spoofRoot.post { suppressSpinnerSfx = false }
     }
 
     private fun fillNetworkFields(profile: NetworkSpoofManager.Profile) {
@@ -104,6 +137,7 @@ class DeviceSpoofingActivity : BaseActivity() {
     private fun saveTorSettings(): Boolean {
         val country = viewBinding.torExitCountryEdit.text?.toString().orEmpty().trim()
         if (!TorManager.isValidExitCountry(country)) {
+            LainSounds.play(this, "error")
             toast(R.string.tor_invalid_country)
             return false
         }
@@ -113,20 +147,26 @@ class DeviceSpoofingActivity : BaseActivity() {
     }
 
     private fun testTor() {
+        LainSounds.play(this, "tap")
         if (!saveTorSettings()) return
         if (!viewBinding.torSwitch.isChecked) {
+            LainSounds.play(this, "error")
             toast(R.string.tor_status_off)
             return
         }
         viewBinding.torTestResult.text = getString(R.string.tor_testing)
         viewBinding.testTorButton.isEnabled = false
         Thread {
+            var ok = false
             val result = try {
-                getString(R.string.tor_test_ok, TorManager.fetchExitIp())
+                val ip = TorManager.fetchExitIp()
+                ok = true
+                getString(R.string.tor_test_ok, ip)
             } catch (e: Exception) {
                 getString(R.string.tor_test_failed, e.message ?: e.javaClass.simpleName)
             }
             runOnUiThread {
+                LainSounds.play(this, if (ok) "success" else "error")
                 viewBinding.torTestResult.text = result
                 viewBinding.testTorButton.isEnabled = true
                 updateTorStatus()
@@ -153,6 +193,7 @@ class DeviceSpoofingActivity : BaseActivity() {
                 !(NetworkSpoofManager.isValidIpv4(fakeIp) &&
                         NetworkSpoofManager.isValidIpv4(gateway) &&
                         NetworkSpoofManager.isValidIpv4(dns))) {
+            LainSounds.play(this, "error")
             toast(R.string.net_spoofing_invalid_ip)
             return null
         }
@@ -160,6 +201,7 @@ class DeviceSpoofingActivity : BaseActivity() {
         val proxyPort = viewBinding.proxyPortEdit.text?.toString().orEmpty().trim().toIntOrNull() ?: 0
         if (viewBinding.proxySwitch.isChecked &&
                 (proxyHost.isBlank() || proxyPort !in 1..65535)) {
+            LainSounds.play(this, "error")
             toast(R.string.net_spoofing_invalid_proxy)
             return null
         }
@@ -167,6 +209,7 @@ class DeviceSpoofingActivity : BaseActivity() {
         val timezone = if (customTimezone.isNotEmpty()) customTimezone
                 else timezoneIds[viewBinding.timezoneSpinner.selectedItemPosition]
         if (timezone.isNotEmpty() && TimeZone.getTimeZone(timezone).id != timezone) {
+            LainSounds.play(this, "error")
             toast(R.string.net_spoofing_invalid_timezone)
             return null
         }
@@ -188,16 +231,18 @@ class DeviceSpoofingActivity : BaseActivity() {
     }
 
     private fun testProxy() {
+        LainSounds.play(this, "tap")
         val profile = readNetworkProfile() ?: return
         if (!profile.hasUsableProxy()) {
+            LainSounds.play(this, "error")
             toast(R.string.net_spoofing_invalid_proxy)
             return
         }
         viewBinding.proxyTestResult.text = getString(R.string.net_spoofing_proxy_testing)
         viewBinding.testProxyButton.isEnabled = false
         Thread {
-            var result: String
-            try {
+            var ok = false
+            val result = try {
                 if (profile.proxyUser.isNotEmpty()) {
                     Authenticator.setDefault(object : Authenticator() {
                         override fun getPasswordAuthentication() = PasswordAuthentication(
@@ -213,14 +258,16 @@ class DeviceSpoofingActivity : BaseActivity() {
                 conn.readTimeout = 10000
                 val ip = conn.inputStream.bufferedReader().readText().trim()
                 conn.disconnect()
-                result = getString(R.string.net_spoofing_proxy_test_ok, ip)
+                ok = true
+                getString(R.string.net_spoofing_proxy_test_ok, ip)
             } catch (e: Exception) {
-                result = getString(R.string.net_spoofing_proxy_test_failed,
+                getString(R.string.net_spoofing_proxy_test_failed,
                         e.message ?: e.javaClass.simpleName)
             } finally {
                 Authenticator.setDefault(null)
             }
             runOnUiThread {
+                LainSounds.play(this, if (ok) "success" else "error")
                 viewBinding.proxyTestResult.text = result
                 viewBinding.testProxyButton.isEnabled = true
             }
@@ -234,10 +281,12 @@ class DeviceSpoofingActivity : BaseActivity() {
             val androidId = viewBinding.androidIdEdit.text?.toString().orEmpty().trim()
 
             if (manufacturer.isBlank() || model.isBlank()) {
+                LainSounds.play(this, "error")
                 toast(R.string.device_spoofing_fill_required)
                 return@setOnClickListener
             }
             if (!DeviceSpoofManager.isValidAndroidId(androidId)) {
+                LainSounds.play(this, "error")
                 toast(R.string.device_spoofing_invalid_android_id)
                 return@setOnClickListener
             }
@@ -260,11 +309,13 @@ class DeviceSpoofingActivity : BaseActivity() {
                             phoneNumber
                     )
             ) {
+                LainSounds.play(this, "error")
                 toast(R.string.device_spoofing_invalid_sim_config)
                 return@setOnClickListener
             }
 
             if (!DeviceSpoofManager.saveUserProfile(currentUserID(), manufacturer, model, androidId)) {
+                LainSounds.play(this, "error")
                 toast(R.string.device_spoofing_save_failed)
                 return@setOnClickListener
             }
@@ -281,6 +332,7 @@ class DeviceSpoofingActivity : BaseActivity() {
                     phoneNumber
             )
             if (!simConfigSaved) {
+                LainSounds.play(this, "error")
                 toast(R.string.device_spoofing_save_failed)
                 return@setOnClickListener
             }
@@ -289,11 +341,15 @@ class DeviceSpoofingActivity : BaseActivity() {
                 return@setOnClickListener
             }
             if (!NetworkSpoofManager.saveProfile(currentUserID(), networkProfile)) {
+                LainSounds.play(this, "error")
                 toast(R.string.device_spoofing_save_failed)
                 return@setOnClickListener
             }
+            suppressSpinnerSfx = true
             fillFields(DeviceSpoofManager.getProfile(currentUserID()))
             fillNetworkFields(NetworkSpoofManager.getProfile(currentUserID()))
+            viewBinding.spoofRoot.post { suppressSpinnerSfx = false }
+            LainSounds.play(this, "success")
             toast(R.string.device_spoofing_saved)
         }
 
@@ -301,22 +357,32 @@ class DeviceSpoofingActivity : BaseActivity() {
 
         // Tor toggle applies immediately (starts/stops the Tor process);
         // guest apps still need a restart to pick up routing.
-        viewBinding.torSwitch.setOnCheckedChangeListener { _, _ -> saveTorSettings() }
+        viewBinding.torSwitch.setOnCheckedChangeListener { _, checked ->
+            if (!suppressSpinnerSfx) {
+                LainSounds.play(this, if (checked) "toggle_on" else "toggle_off")
+            }
+            saveTorSettings()
+        }
         viewBinding.testTorButton.setOnClickListener { testTor() }
 
         viewBinding.resetDefaultsButton.setOnClickListener {
+            LainSounds.play(this, "delete")
             DeviceSpoofManager.resetToDefaults(currentUserID())
             bindCurrentProfile()
             toast(R.string.device_spoofing_reset)
         }
 
         viewBinding.samsungPresetButton.setOnClickListener {
+            suppressSpinnerSfx = true
             fillFields(DeviceSpoofManager.getSamsungPreset(currentUserID()))
+            viewBinding.spoofRoot.post { suppressSpinnerSfx = false }
+            LainSounds.play(this, "success")
             toast(R.string.device_spoofing_samsung_loaded)
         }
 
         viewBinding.countryPresetSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!suppressSpinnerSfx) LainSounds.play(this@DeviceSpoofingActivity, "tap")
                 val countryPreset = countryPresetCodes[position]
                 if (countryPreset == selectedCountryPreset) {
                     return
@@ -330,16 +396,30 @@ class DeviceSpoofingActivity : BaseActivity() {
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
         }
 
+        val tapSpinnerListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!suppressSpinnerSfx) LainSounds.play(this@DeviceSpoofingActivity, "tap")
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        viewBinding.networkTypeSpinner.onItemSelectedListener = tapSpinnerListener
+        viewBinding.proxyTypeSpinner.onItemSelectedListener = tapSpinnerListener
+        viewBinding.timezoneSpinner.onItemSelectedListener = tapSpinnerListener
+
         viewBinding.randomizeImsiButton.setOnClickListener {
             val operatorCode = viewBinding.operatorCodeEdit.text?.toString().orEmpty().trim()
             if (!operatorCode.matches(Regex("\\d{5,6}"))) {
+                LainSounds.play(this, "error")
                 toast(R.string.device_spoofing_invalid_sim_config)
                 return@setOnClickListener
             }
+            LainSounds.play(this, "tap")
             viewBinding.imsiEdit.setText(operatorCode + randomDigits(15 - operatorCode.length))
         }
 
         viewBinding.randomizeIccidButton.setOnClickListener {
+            LainSounds.play(this, "tap")
             val callingCode = when (viewBinding.simCountryIsoEdit.text?.toString().orEmpty().trim().lowercase()) {
                 "us", "ca" -> "1"
                 "gb" -> "44"

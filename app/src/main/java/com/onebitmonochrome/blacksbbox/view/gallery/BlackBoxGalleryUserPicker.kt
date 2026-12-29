@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.appcompat.app.AlertDialog
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.app.AppManager
+import com.onebitmonochrome.blacksbbox.util.LainSounds
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import top.niunaijun.blackbox.BlackBoxCore
 import top.niunaijun.blackbox.core.system.user.BUserInfo
 
@@ -19,14 +21,20 @@ object BlackBoxGalleryUserPicker {
             return false
         }
         val labels = users.map { labelForUser(it) }.toTypedArray()
-        AlertDialog.Builder(context)
+        val dlg = AlertDialog.Builder(context)
             .setTitle(R.string.blackbox_gallery_choose_user)
             .setItems(labels) { _, which ->
+                LainSounds.play(context, "tap")
                 users.getOrNull(which)?.let { onSelected(it.id) }
             }
-            .setNegativeButton(R.string.cancel) { _, _ -> onCancelled?.invoke() }
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                LainSounds.play(context, "navigation")
+                onCancelled?.invoke()
+            }
             .setOnCancelListener { onCancelled?.invoke() }
-            .show()
+            .create()
+        dlg.setOnShowListener { OrionChrome.styleAlertDialog(dlg) }
+        dlg.show()
         return true
     }
 

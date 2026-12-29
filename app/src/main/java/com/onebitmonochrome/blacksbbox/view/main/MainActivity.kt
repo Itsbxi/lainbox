@@ -626,20 +626,20 @@ class MainActivity : LoadingActivity() {
 
     private fun updateFreezeFabState() {
         val enabled = AppFreezeManager.isGlobalAutoFreezeEnabled()
+        com.onebitmonochrome.blacksbbox.view.patch.LainUi.apply(this)
         viewBinding.freezeFab.setImageResource(
                 if (enabled) R.drawable.ic_snowflake else R.drawable.ic_snowflake_off
         )
-        viewBinding.freezeFab.imageTintList = null
+        viewBinding.freezeFab.imageTintList = ColorStateList.valueOf(
+                if (enabled) android.graphics.Color.WHITE else com.onebitmonochrome.blacksbbox.view.patch.LainUi.TEXT
+        )
         viewBinding.freezeFab.backgroundTintList =
                 ColorStateList.valueOf(
-                        ContextCompat.getColor(
-                                this,
-                                if (enabled) {
-                                    R.color.fab_tint
-                                } else {
-                                    R.color.surface_variant
-                                }
-                        )
+                        if (enabled) {
+                            com.onebitmonochrome.blacksbbox.view.patch.LainUi.BLUE
+                        } else {
+                            com.onebitmonochrome.blacksbbox.view.patch.LainUi.CARD_INNER
+                        }
                 )
         viewBinding.freezeFab.contentDescription =
                 getString(

@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
 import android.text.Editable
@@ -11,18 +13,21 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.onebitmonochrome.blacksbbox.R
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.switchmaterial.SwitchMaterial
+import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.databinding.ActivitySuperuserBinding
+import com.onebitmonochrome.blacksbbox.util.LainSounds
 import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
+import com.onebitmonochrome.blacksbbox.view.patch.LainUi
+import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,6 +47,19 @@ class SuperuserManagerActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         setContentView(binding.root)
         initToolbar(binding.toolbarLayout.toolbar, R.string.superuser_manager, true)
+        OrionChrome.applyHeroAndSheet(
+            root = binding.superuserRoot,
+            toolbar = binding.toolbarLayout.toolbar,
+            heroCard = binding.heroCard,
+            heroBadge = binding.heroBadge,
+            heroTitle = binding.heroTitle,
+            heroSubtitle = binding.heroSubtitle,
+            heroExtraPill = binding.summaryCounts,
+            sheetCard = binding.contentCard
+        )
+        OrionChrome.styleCard(binding.notifyCard, OrionChrome.CardRole.INDIGO_SOFT, 22)
+        OrionChrome.styleCard(binding.filterCard, OrionChrome.CardRole.SURFACE, 22)
+        OrionChrome.styleInput(binding.search)
         binding.recyclerView.layoutManager = LinearLayoutManager(this)
         userId = currentUserID()
         adapter = AppAdapter()
@@ -103,6 +121,7 @@ class SuperuserManagerActivity : BaseActivity() {
                     entries.count { it.granted }, entries.size
                 )
             } catch (e: Exception) {
+                LainSounds.play(this@SuperuserManagerActivity, "error")
                 android.widget.Toast.makeText(
                     this@SuperuserManagerActivity,
                     "Could not load virtual apps: ${e.message}",
@@ -114,6 +133,7 @@ class SuperuserManagerActivity : BaseActivity() {
 
     private fun bindFilters() {
         binding.filterChips.setOnCheckedStateChangeListener { _, checkedIds ->
+            LainSounds.play(this, "tap")
             selectedFilter = when (checkedIds.firstOrNull()) {
                 R.id.filterGranted -> 1
                 R.id.filterDenied -> 2
@@ -142,6 +162,7 @@ class SuperuserManagerActivity : BaseActivity() {
                 binding.notifyOnSu.setOnCheckedChangeListener(null)
                 binding.notifyOnSu.isChecked = enabled
                 binding.notifyOnSu.setOnCheckedChangeListener { _, checked ->
+                    LainSounds.play(this@SuperuserManagerActivity, if (checked) "toggle_on" else "toggle_off")
                     if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                         && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -155,6 +176,7 @@ class SuperuserManagerActivity : BaseActivity() {
                     }
                 }
             } catch (e: Exception) {
+                LainSounds.play(this@SuperuserManagerActivity, "error")
                 android.widget.Toast.makeText(
                     this@SuperuserManagerActivity,
                     "Could not load notification setting: ${e.message}",
@@ -171,6 +193,7 @@ class SuperuserManagerActivity : BaseActivity() {
                     VirtualRootManager.setNotifyOnSu(enabled)
                 }
             } catch (e: Exception) {
+                LainSounds.play(this@SuperuserManagerActivity, "error")
                 android.widget.Toast.makeText(
                     this@SuperuserManagerActivity,
                     "Could not update notification setting: ${e.message}",
@@ -194,8 +217,10 @@ class SuperuserManagerActivity : BaseActivity() {
         val granted = grantResults.isNotEmpty()
             && grantResults[0] == PackageManager.PERMISSION_GRANTED
         if (granted) {
+            LainSounds.play(this, "success")
             updateNotifyOnSu(true)
         } else {
+            LainSounds.play(this, "error")
             binding.notifyOnSu.setOnCheckedChangeListener(null)
             binding.notifyOnSu.isChecked = false
             bindNotifyOnSuSwitch()
@@ -242,20 +267,44 @@ class SuperuserManagerActivity : BaseActivity() {
 
         override fun onBindViewHolder(holder: AppHolder, position: Int) {
             val entry = visibleApps[position]
+            val ctx = holder.itemView.context
+            LainUi.apply(ctx)
+            (holder.itemView as? MaterialCardView)?.let { card ->
+                val role = if (entry.granted) {
+                    OrionChrome.CardRole.LIME_SOFT
+                } else if (position % 2 == 0) {
+                    OrionChrome.CardRole.INDIGO_SOFT
+                } else {
+                    OrionChrome.CardRole.SURFACE
+                }
+                OrionChrome.styleCard(card, role, 24)
+            }
+            OrionChrome.wirePressAndSound(holder.itemView, "tap")
+            holder.name.setTextColor(LainUi.TEXT)
+            holder.packageName.setTextColor(LainUi.MUTED)
             holder.name.text = entry.label
             holder.packageName.text = entry.app.packageName
             holder.appIcon.setImageDrawable(entry.icon)
             holder.status.text = grantDescription(entry)
-            holder.status.setBackgroundResource(
-                when {
-                    entry.granted -> R.drawable.bg_superuser_pill_granted
-                    entry.hasPolicy -> R.drawable.bg_superuser_pill_denied
-                    else -> R.drawable.bg_superuser_pill_prompt
+            when {
+                entry.granted -> {
+                    holder.status.background = LainUi.round(ctx, LainUi.LIME, 999)
+                    holder.status.setTextColor(LainUi.ON_LIME)
                 }
-            )
+                entry.hasPolicy -> {
+                    holder.status.background = LainUi.round(ctx, Color.rgb(186, 26, 26), 999)
+                    holder.status.setTextColor(Color.WHITE)
+                }
+                else -> {
+                    holder.status.background = LainUi.round(ctx, LainUi.BLUE, 999)
+                    holder.status.setTextColor(Color.WHITE)
+                }
+            }
             holder.enable.setOnCheckedChangeListener(null)
             holder.enable.isChecked = entry.granted
+            LainUi.styleOption(holder.enable)
             holder.enable.setOnCheckedChangeListener { _, checked ->
+                LainSounds.play(ctx, if (checked) "toggle_on" else "toggle_off")
                 lifecycleScope.launch {
                     try {
                         withContext(Dispatchers.IO) {
@@ -269,6 +318,7 @@ class SuperuserManagerActivity : BaseActivity() {
                         }
                         loadApps()
                     } catch (e: Exception) {
+                        LainSounds.play(ctx, "error")
                         android.widget.Toast.makeText(
                             this@SuperuserManagerActivity,
                             "Could not update virtual su setting: ${e.message}",
@@ -281,13 +331,16 @@ class SuperuserManagerActivity : BaseActivity() {
                     }
                 }
             }
-            holder.itemView.setOnClickListener { showAppDetails(entry) }
+            holder.itemView.setOnClickListener {
+                LainSounds.play(ctx, "tap")
+                showAppDetails(entry)
+            }
         }
 
         private fun showAppDetails(entry: AppEntry) {
             val recent = entry.recentLogs.takeIf { it.isNotEmpty() }
                 ?.joinToString("\n") ?: getString(R.string.superuser_no_recent_requests)
-            AlertDialog.Builder(this@SuperuserManagerActivity)
+            val dialog = AlertDialog.Builder(this@SuperuserManagerActivity)
                 .setTitle(entry.label)
                 .setMessage(
                     getString(
@@ -296,8 +349,11 @@ class SuperuserManagerActivity : BaseActivity() {
                         recent
                     )
                 )
-                .setNegativeButton(android.R.string.cancel, null)
+                .setNegativeButton(android.R.string.cancel) { _, _ ->
+                    LainSounds.play(this@SuperuserManagerActivity, "tap")
+                }
                 .setPositiveButton(R.string.superuser_revoke) { _, _ ->
+                    LainSounds.play(this@SuperuserManagerActivity, "delete")
                     lifecycleScope.launch {
                         try {
                             withContext(Dispatchers.IO) {
@@ -308,6 +364,7 @@ class SuperuserManagerActivity : BaseActivity() {
                             }
                             loadApps()
                         } catch (e: Exception) {
+                            LainSounds.play(this@SuperuserManagerActivity, "error")
                             android.widget.Toast.makeText(
                                 this@SuperuserManagerActivity,
                                 "Could not revoke virtual su: ${e.message}",
@@ -317,6 +374,7 @@ class SuperuserManagerActivity : BaseActivity() {
                     }
                 }
                 .show()
+            OrionChrome.styleAlertDialog(dialog)
         }
 
         private fun grantDescription(entry: AppEntry): String {

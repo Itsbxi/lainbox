@@ -170,7 +170,6 @@
         <activity
             android:name=".view.main.WelcomeActivity"
             android:exported="true"
-            android:hardwareAccelerated="false"
             android:launchMode="singleTop"
             android:theme="@style/WelcomeTheme" />
         <!-- App icon variants (Look & feel > App icon). Exactly one
@@ -276,8 +275,7 @@
             android:exported="true" />
         <activity
             android:name=".view.main.MainActivity"
-            android:exported="true"
-            android:hardwareAccelerated="false">
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
             </intent-filter>
