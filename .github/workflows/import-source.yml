@@ -1,0 +1,31 @@
+name: Import source
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Copy feat/lainpatch-runtime at 828d102 to main
+        run: |
+          set -eux
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp .github/workflows/import-source.yml /tmp/import-source.yml
+          git remote add source https://github.com/Itsbxi/Blacks-BlackBox.git
+          git fetch --no-tags source feat/lainpatch-runtime
+          SRC=$(git rev-parse FETCH_HEAD)
+          case "$SRC" in 828d102*) ;; *) echo "Unexpected source head $SRC"; exit 1;; esac
+          git checkout -B import "$SRC"
+          git rm -q .github/workflows/build-apk.yml
+          mkdir -p .github/workflows
+          cp /tmp/import-source.yml .github/workflows/import-source.yml
+          git add -f .github/workflows/import-source.yml
+          git commit -m "Import feat/lainpatch-runtime 828d102 [skip ci]"
+          git push --force origin HEAD:main
+          echo "Imported $SRC" >> "$GITHUB_STEP_SUMMARY"
+          git ls-tree -r --name-only HEAD | tee /tmp/files.txt
+          wc -l /tmp/files.txt
