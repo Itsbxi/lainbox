@@ -40,6 +40,17 @@ object LainAnalytics {
         if (on) pingIfDue(ctx, force = true)
     }
 
+    /** Random install id, created on first use (stats ping or explicit feedback send). */
+    fun ensureInstallId(ctx: Context): String {
+        val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
+        var id = sp.getString(KEY_ID, null)
+        if (id.isNullOrEmpty()) {
+            id = UUID.randomUUID().toString()
+            sp.edit().putString(KEY_ID, id).apply()
+        }
+        return id
+    }
+
     fun endpoint(ctx: Context): String {
         val sp = PreferenceManager.getDefaultSharedPreferences(ctx)
         return (sp.getString(KEY_ENDPOINT, null)?.trim()?.trimEnd('/') ?: "")

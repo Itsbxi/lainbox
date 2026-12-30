@@ -567,6 +567,52 @@ class SettingFragment : PreferenceFragmentCompat() {
         initSendLogs()
         initAboutLinks()
         initAnalytics()
+        initFeedback()
+    }
+
+    private fun initFeedback() {
+        val pref = findPreference<Preference>("send_feedback") ?: return
+        pref.setOnPreferenceClickListener {
+            val ctx = requireContext()
+            val input = android.widget.EditText(ctx).apply {
+                hint = "Your message…"
+                minLines = 4
+                gravity = android.view.Gravity.TOP
+                inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                        android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+                        android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                val pad = (20 * resources.displayMetrics.density).toInt()
+                setPadding(pad, pad / 2, pad, pad / 2)
+            }
+            val dlg = AlertDialog.Builder(ctx)
+                .setTitle("Send a message to admin")
+                .setMessage("You can send only one message a day. " +
+                        "If users together already sent 20 messages today, " +
+                        "the server will not receive more until next day.")
+                .setView(input)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton("Send") { _, _ ->
+                    val text = input.text.toString().trim()
+                    if (text.isEmpty()) {
+                        toast("Write a message first.")
+                    } else {
+                        toast("Sending…")
+                        com.onebitmonochrome.blacksbbox.util.LainFeedback.send(ctx, text) { ok, msg ->
+                            try {
+                                com.onebitmonochrome.blacksbbox.util.LainSounds.play(
+                                    ctx, if (ok) "success" else "error")
+                            } catch (_: Throwable) {}
+                            toast(msg)
+                        }
+                    }
+                }
+                .create()
+            dlg.show()
+            try {
+                com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg)
+            } catch (_: Throwable) {}
+            true
+        }
     }
 
     private fun initAnalytics() {

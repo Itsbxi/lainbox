@@ -79,6 +79,10 @@
                 android:title="Stats server"
                 android:summary="Analytics endpoint (https). Leave empty to use the built-in server."
                 android:dialogTitle="Stats server URL" />
+        <Preference
+                android:key="send_feedback"
+                android:title="Send a message to admin"
+                android:summary="You can send only one message a day. If users together already sent 20 messages today, the server will not receive more until next day." />
     </PreferenceCategory>
 
     <PreferenceCategory app:title="@string/about_title">
