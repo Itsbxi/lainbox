@@ -78,6 +78,20 @@ At a glance:
 
 <p align="center">📸 <strong>My Instagram:</strong> <a href="https://www.instagram.com/it3sbxi">@it3sbxi</a> — tap to open Instagram</p>
 
+## ✿ App icons
+
+<p align="center">
+  <img src="assets/icons/girl.png" alt="Lain Girl icon" width="13%">
+  <img src="assets/icons/classic.png" alt="Classic Lain icon" width="13%">
+  <img src="assets/icons/midnight.png" alt="Midnight icon" width="13%">
+  <img src="assets/icons/sunset.png" alt="Sunset icon" width="13%">
+  <img src="assets/icons/mint.png" alt="Mint icon" width="13%">
+  <img src="assets/icons/box.png" alt="Box Girl icon" width="13%">
+  <img src="assets/icons/purple.png" alt="Purple Head icon" width="13%">
+</p>
+
+<p align="center">Lain Girl · Classic Lain · Midnight · Sunset · Mint · Box Girl · Purple Head — pick yours in <strong>Look &amp; feel → App icon</strong>. PNG files live in <a href="assets/icons">assets/icons</a>.</p>
+
 ---
 
 ## ✿ What makes LainBox different
