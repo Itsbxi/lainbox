@@ -43,20 +43,20 @@ object UpdateGate {
         private set
 
     private const val API =
-        "https://api.github.com/repos/Itsbxi/Blacks-BlackBox/releases/latest"
+        "https://api.github.com/repos/Itsbxi/lainbox/releases/latest"
     private const val CHECK_INTERVAL_MS = 30L * 60L * 1000L
 
     fun check(activity: Activity) {
         val current = BuildConfig.LAINBOX_BUILD
         if (current <= 0) return // dev build: never force
         val sp = PreferenceManager.getDefaultSharedPreferences(activity)
-        val cachedBuild = sp.getInt("update_latest_build", 0)
+        val cachedBuild = sp.getInt("lainbox_update_latest_build", 0)
         if (cachedBuild > current) {
             show(activity, cachedBuild,
-                sp.getString("update_apk_url", "") ?: "",
-                sp.getString("update_notes", "") ?: "")
+                sp.getString("lainbox_update_apk_url", "") ?: "",
+                sp.getString("lainbox_update_notes", "") ?: "")
         }
-        val last = sp.getLong("update_last_check", 0L)
+        val last = sp.getLong("lainbox_update_last_check", 0L)
         if (System.currentTimeMillis() - last < CHECK_INTERVAL_MS &&
             cachedBuild > current) return
         thread(name = "lainbox-update-check") {
@@ -83,11 +83,15 @@ object UpdateGate {
                         universalUrl = a.optString("browser_download_url")
                 }
                 if (apkUrl.isEmpty()) apkUrl = universalUrl
+                if (apkUrl.isEmpty() && assets != null) for (i in 0 until assets.length()) {
+                    val a = assets.optJSONObject(i) ?: continue
+                    if (a.optString("name").endsWith(".apk")) { apkUrl = a.optString("browser_download_url"); break }
+                }
                 val notes = json.optString("body")
-                sp.edit().putInt("update_latest_build", latest)
-                    .putString("update_apk_url", apkUrl)
-                    .putString("update_notes", notes)
-                    .putLong("update_last_check", System.currentTimeMillis())
+                sp.edit().putInt("lainbox_update_latest_build", latest)
+                    .putString("lainbox_update_apk_url", apkUrl)
+                    .putString("lainbox_update_notes", notes)
+                    .putLong("lainbox_update_last_check", System.currentTimeMillis())
                     .apply()
                 if (latest > current && apkUrl.isNotEmpty()) {
                     Handler(Looper.getMainLooper()).post {

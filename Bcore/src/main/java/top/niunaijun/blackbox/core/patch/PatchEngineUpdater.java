@@ -51,7 +51,7 @@ public final class PatchEngineUpdater {
 
     private static final String TAG = "LainPatch";
     private static final String LATEST_RELEASE_API =
-            "https://api.github.com/repos/Itsbxi/Blacks-BlackBox"
+            "https://api.github.com/repos/Itsbxi/lainbox"
                     + "/releases/latest";
     private static final Pattern ENGINE_ASSET = Pattern.compile(
             "lainpatch-engine-v(\\d+)\\.dex");
