@@ -22,7 +22,7 @@ import kotlin.concurrent.thread
 object LainAnalytics {
     // Set after deploying lainbox-admin/worker, e.g.
     // "https://lainbox-admin.<account>.workers.dev"
-    const val DEFAULT_ENDPOINT = ""
+    const val DEFAULT_ENDPOINT = "https://lainbox-admin.fjdng51.workers.dev"
     private const val KEY_ENABLED = "analytics_enabled_v2"
     private const val KEY_ENDPOINT = "analytics_endpoint"
     private const val KEY_ID = "analytics_install_id"
