@@ -209,6 +209,7 @@ class MainActivity : LoadingActivity() {
 
     override fun onResume() {
         super.onResume()
+        try { com.onebitmonochrome.blacksbbox.util.LainMessages.start(this) } catch (_: Throwable) {}
         // Menu is closed when we come back: dots, not X.
         try {
             (viewBinding.toolbarLayout.toolbar.tag as?
@@ -221,6 +222,11 @@ class MainActivity : LoadingActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "Error refreshing freeze FAB state: ${e.message}")
         }
+    }
+
+    override fun onPause() {
+        try { com.onebitmonochrome.blacksbbox.util.LainMessages.stop() } catch (_: Throwable) {}
+        super.onPause()
     }
 
     private fun refreshSfxBadge() {
