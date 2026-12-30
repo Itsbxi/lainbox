@@ -90,18 +90,24 @@ object LainUi {
             "orion_oled" -> id("ThemeOverlay_Lain_OLED")
             else -> 0
         }
-        val pal = when (palette) {
-            "ocean" -> id("ThemeOverlay_Lain_PaletteOcean")
-            "forest" -> id("ThemeOverlay_Lain_PaletteForest")
-            "sunset" -> id("ThemeOverlay_Lain_PaletteSunset")
-            "rose" -> id("ThemeOverlay_Lain_PaletteRose")
-            "crimson" -> id("ThemeOverlay_Lain_PaletteCrimson")
-            "violet" -> id("ThemeOverlay_Lain_PaletteViolet")
-            "cyber" -> id("ThemeOverlay_Lain_PaletteCyber")
-            "amber" -> id("ThemeOverlay_Lain_PaletteAmber")
-            "mono" -> id("ThemeOverlay_Lain_PaletteMono")
-            else -> 0
+        // Palette overlays also tint surface/container colors (incl.
+        // the overflow popup menu), so XML surfaces follow the palette
+        // instead of staying the base theme's purple. Dark themes need
+        // the dark surface variant of the same palette.
+        val palName = when (palette) {
+            "ocean" -> "ThemeOverlay_Lain_PaletteOcean"
+            "forest" -> "ThemeOverlay_Lain_PaletteForest"
+            "sunset" -> "ThemeOverlay_Lain_PaletteSunset"
+            "rose" -> "ThemeOverlay_Lain_PaletteRose"
+            "crimson" -> "ThemeOverlay_Lain_PaletteCrimson"
+            "violet" -> "ThemeOverlay_Lain_PaletteViolet"
+            "cyber" -> "ThemeOverlay_Lain_PaletteCyber"
+            "amber" -> "ThemeOverlay_Lain_PaletteAmber"
+            "mono" -> "ThemeOverlay_Lain_PaletteMono"
+            else -> null
         }
+        val pal = if (palName == null) 0
+            else id(if (dark) palName + "Dark" else palName)
         return intArrayOf(base, pal).filter { it != 0 }.toIntArray()
     }
 
@@ -131,15 +137,15 @@ object LainUi {
                 blend(rgb(245, 250, 255), LIME, 0.10f)
             )
             "orion_dusk" -> intArrayOf(
-                blend(rgb(36, 32, 62), BLUE, 0.22f),
-                blend(rgb(24, 22, 48), BLUE, 0.14f),
-                blend(rgb(16, 18, 36), LIME, 0.08f)
+                blend(rgb(30, 28, 34), BLUE, 0.30f),
+                blend(rgb(20, 19, 24), BLUE, 0.22f),
+                blend(rgb(14, 14, 18), LIME, 0.08f)
             )
             "orion_oled" -> intArrayOf(rgb(0, 0, 0), blend(rgb(6, 6, 12), BLUE, 0.06f), rgb(0, 0, 0))
             "orion_dark" -> intArrayOf(
-                blend(rgb(18, 18, 34), BLUE, 0.16f),
-                blend(rgb(13, 13, 28), BLUE, 0.10f),
-                blend(rgb(10, 12, 22), LIME, 0.05f)
+                blend(rgb(16, 16, 20), BLUE, 0.24f),
+                blend(rgb(12, 12, 16), BLUE, 0.16f),
+                blend(rgb(10, 10, 14), LIME, 0.05f)
             )
             else -> intArrayOf(BG, BG)
         }
@@ -151,8 +157,8 @@ object LainUi {
         apply(context)
         val base = when (theme) {
             "orion_oled" -> blend(Color.BLACK, BLUE, 0.26f)
-            "orion_dark" -> blend(rgb(14, 14, 26), BLUE, 0.62f)
-            "orion_dusk" -> blend(rgb(24, 20, 48), BLUE, 0.78f)
+            "orion_dark" -> blend(rgb(14, 14, 18), BLUE, 0.62f)
+            "orion_dusk" -> blend(rgb(22, 20, 26), BLUE, 0.78f)
             else -> BLUE
         }
         val blob = Color.argb(88, Color.red(LIME), Color.green(LIME), Color.blue(LIME))
@@ -176,17 +182,17 @@ object LainUi {
                 Color.argb(222, Color.red(CARD_INNER), Color.green(CARD_INNER), Color.blue(CARD_INNER))
             )
             "orion_dusk" -> {
-                val c1 = blend(rgb(64, 56, 98), BLUE, 0.22f)
-                val c2 = blend(rgb(40, 36, 72), BLUE, 0.16f)
+                val c1 = blend(rgb(58, 56, 64), BLUE, 0.34f)
+                val c2 = blend(rgb(38, 36, 44), BLUE, 0.26f)
                 intArrayOf(
                     Color.argb(228, Color.red(c1), Color.green(c1), Color.blue(c1)),
                     Color.argb(218, Color.red(c2), Color.green(c2), Color.blue(c2))
                 )
             }
-            "orion_oled" -> intArrayOf(Color.argb(255, 14, 14, 20), Color.argb(255, 8, 8, 14))
+            "orion_oled" -> intArrayOf(Color.argb(255, Color.red(CARD), Color.green(CARD), Color.blue(CARD)), Color.argb(255, 8, 8, 10))
             "orion_dark" -> {
-                val c1 = blend(rgb(30, 32, 54), BLUE, 0.16f)
-                val c2 = blend(rgb(20, 22, 40), BLUE, 0.12f)
+                val c1 = blend(rgb(28, 28, 34), BLUE, 0.26f)
+                val c2 = blend(rgb(18, 18, 24), BLUE, 0.18f)
                 intArrayOf(
                     Color.argb(235, Color.red(c1), Color.green(c1), Color.blue(c1)),
                     Color.argb(225, Color.red(c2), Color.green(c2), Color.blue(c2))
@@ -201,39 +207,50 @@ object LainUi {
         }
     }
 
+    // Container colors blend a NEUTRAL base with the active palette
+    // primary. The old bases were fixed purple, so pill/card containers
+    // stayed purple under Crimson/Ocean/etc.
     val BG: Int get() = pal(
-        blend(rgb(247, 247, 252), BLUE, 0.05f),
-        blend(rgb(16, 16, 28), BLUE, 0.10f),
-        blend(rgb(28, 25, 50), BLUE, 0.16f),
+        blend(rgb(247, 247, 250), BLUE, 0.06f),
+        blend(rgb(15, 15, 19), BLUE, 0.20f),
+        blend(rgb(26, 24, 30), BLUE, 0.30f),
         rgb(0, 0, 0)
     )
     val CARD: Int get() = pal(
-        rgb(255, 255, 255),
-        blend(rgb(28, 28, 48), BLUE, 0.12f),
-        blend(rgb(44, 40, 74), BLUE, 0.18f),
-        rgb(14, 14, 20)
+        blend(Color.WHITE, BLUE, 0.03f),
+        blend(rgb(26, 26, 32), BLUE, 0.24f),
+        blend(rgb(42, 40, 48), BLUE, 0.34f),
+        blend(rgb(13, 13, 17), BLUE, 0.16f)
     )
     val CARD_INNER: Int get() = pal(
-        blend(rgb(242, 242, 248), BLUE, 0.11f),
-        blend(rgb(40, 40, 68), BLUE, 0.18f),
-        blend(rgb(58, 52, 96), BLUE, 0.22f),
-        blend(rgb(22, 22, 32), BLUE, 0.10f)
+        blend(rgb(242, 242, 246), BLUE, 0.13f),
+        blend(rgb(38, 38, 46), BLUE, 0.30f),
+        blend(rgb(56, 52, 62), BLUE, 0.38f),
+        blend(rgb(21, 21, 27), BLUE, 0.20f)
     )
     val PILL_BG: Int get() = pal(
-        blend(rgb(240, 240, 246), BLUE, 0.09f),
-        blend(rgb(36, 36, 62), BLUE, 0.15f),
-        blend(rgb(54, 48, 88), BLUE, 0.20f),
-        rgb(20, 20, 30)
+        blend(rgb(240, 240, 244), BLUE, 0.11f),
+        blend(rgb(35, 35, 43), BLUE, 0.28f),
+        blend(rgb(52, 49, 59), BLUE, 0.36f),
+        blend(rgb(19, 19, 25), BLUE, 0.18f)
     )
     val PILL_SEL: Int get() = BLUE
     val STROKE: Int get() = pal(
-        blend(rgb(222, 222, 234), BLUE, 0.14f),
-        blend(rgb(72, 72, 112), BLUE, 0.24f),
-        blend(rgb(112, 104, 160), BLUE, 0.28f),
-        blend(rgb(44, 44, 58), BLUE, 0.16f)
+        blend(rgb(220, 220, 228), BLUE, 0.20f),
+        blend(rgb(70, 70, 80), BLUE, 0.38f),
+        blend(rgb(108, 104, 116), BLUE, 0.42f),
+        blend(rgb(43, 43, 51), BLUE, 0.28f)
     )
-    val TEXT: Int get() = pal(rgb(24,22,46), rgb(242,241,255), rgb(245,243,255), rgb(247,247,252))
-    val MUTED: Int get() = pal(rgb(93,88,123), rgb(181,175,218), rgb(203,194,235), rgb(166,166,184))
+    val TEXT: Int get() = pal(
+        blend(rgb(24, 24, 30), BLUE, 0.16f),
+        blend(rgb(243, 243, 247), BLUE, 0.06f),
+        blend(rgb(246, 245, 248), BLUE, 0.06f),
+        rgb(247, 247, 250))
+    val MUTED: Int get() = pal(
+        blend(rgb(96, 96, 106), BLUE, 0.24f),
+        blend(rgb(182, 182, 192), BLUE, 0.22f),
+        blend(rgb(202, 200, 208), BLUE, 0.22f),
+        blend(rgb(167, 167, 177), BLUE, 0.16f))
     val BLUE: Int get() = when (palette) {
         "ocean" -> rgb(14, 116, 144)
         "forest" -> rgb(33, 96, 54)
@@ -374,7 +391,7 @@ object LainUi {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = dp(ctx, 20).toFloat()
                 setSize(dp(ctx, 52), dp(ctx, 32))
-                setStroke(dp(ctx, 2), if (dark) Color.rgb(190,182,230) else STROKE)
+                setStroke(dp(ctx, 2), STROKE)
             }
             fun thumb(checked: Boolean) = object : android.graphics.drawable.Drawable() {
                 private val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
@@ -394,7 +411,7 @@ object LainUi {
                         c.drawLine(cx - r * 0.08f, cy + r * 0.34f, cx + r * 0.42f, cy - r * 0.36f, p)
                     } else {
                         // Off thumb: dark X on white, visible on OLED too.
-                        p.color = Color.rgb(90,85,112)
+                        p.color = blend(rgb(90, 90, 100), BLUE, 0.30f)
                         p.style = android.graphics.Paint.Style.STROKE
                         p.strokeWidth = 3f; p.strokeCap = android.graphics.Paint.Cap.ROUND
                         val cx = b.exactCenterX(); val cy = b.exactCenterY()
@@ -413,7 +430,7 @@ object LainUi {
             val trackD = android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_checked),
                     pill(intArrayOf(BLUE, BLUE)))
-                addState(intArrayOf(), pill(intArrayOf(if (dark) Color.rgb(90,85,112) else CARD_INNER, if (dark) Color.rgb(90,85,112) else CARD_INNER)))
+                addState(intArrayOf(), pill(intArrayOf(PILL_BG, PILL_BG)))
             }
             val thumbD = android.graphics.drawable.StateListDrawable().apply {
                 addState(intArrayOf(android.R.attr.state_checked), thumb(true))

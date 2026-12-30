@@ -82,7 +82,10 @@ class SquircleDrawable(
     private val color: Int, private val lobes: Int = 4,
     private val animated: Boolean = false
 ) : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+    // NOTE: inside Paint.apply { } the name `color` resolves to the
+    // paint's own default (black), shadowing the constructor color,
+    // which painted every badge black regardless of palette/theme.
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).also { it.color = color }
     private var phase = 0f
     private var animator: ValueAnimator? = null
     private fun ensureAnimator() {
@@ -207,8 +210,10 @@ class MorphingLoaderView @JvmOverloads constructor(
 class AnimatedDotsDrawable(private val color: Int, private val density: Float = 3f) : Drawable() {
     var progress: Float = 0f
         set(v) { field = v.coerceIn(0f, 1f); invalidateSelf() }
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color; strokeCap = Paint.Cap.ROUND
+    // Same shadowing trap as SquircleDrawable: use also/it so `color`
+    // is the constructor color, not the paint's default black.
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).also {
+        it.color = color; it.strokeCap = Paint.Cap.ROUND
     }
     private var animator: ValueAnimator? = null
 

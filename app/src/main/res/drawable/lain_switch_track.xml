@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Track colors come from the active palette theme overlay, not a
+     fixed purple, so switches match Crimson/Ocean/etc. -->
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_checked="true"><shape android:shape="rectangle">
         <corners android:radius="16dp"/><size android:width="52dp" android:height="32dp"/>
-        <stroke android:width="2dp" android:color="#BEB6E6"/>
-        <solid android:color="#6C66E8"/></shape></item>
+        <stroke android:width="2dp" android:color="?attr/colorOutline"/>
+        <solid android:color="?attr/colorPrimary"/></shape></item>
     <item><shape android:shape="rectangle">
         <corners android:radius="16dp"/><size android:width="52dp" android:height="32dp"/>
-        <stroke android:width="2dp" android:color="#BEB6E6"/>
-        <solid android:color="#5A5570"/></shape></item>
+        <stroke android:width="2dp" android:color="?attr/colorOutline"/>
+        <solid android:color="?attr/colorSurfaceVariant"/></shape></item>
 </selector>
