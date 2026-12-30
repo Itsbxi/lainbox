@@ -476,6 +476,18 @@ class SettingFragment : PreferenceFragmentCompat() {
                                     sw = created
                                 }
                             }
+                            // Recycled rows can keep a stale X/check: force the
+                            // widget to match its preference on every attach.
+                            if (pos >= 0) {
+                                val boundPref = (rv.adapter as? androidx.preference.PreferenceGroupAdapter)
+                                    ?.getItem(pos) as? SwitchPreferenceCompat
+                                val boundSwitch = sw as? android.widget.CompoundButton
+                                if (boundPref != null && boundSwitch != null &&
+                                    boundSwitch.isChecked != boundPref.isChecked) {
+                                    boundSwitch.isChecked = boundPref.isChecked
+                                    boundSwitch.jumpDrawablesToCurrentState()
+                                }
+                            }
                             sw?.let { w ->
                                 w.visibility = android.view.View.VISIBLE
                                 w.alpha = 1f
@@ -559,10 +571,29 @@ class SettingFragment : PreferenceFragmentCompat() {
 
     private fun initAnalytics() {
         val pref = findPreference<SwitchPreferenceCompat>("analytics_enabled_v2") ?: return
-        pref.isChecked = com.onebitmonochrome.blacksbbox.util.LainAnalytics.isEnabled(requireContext())
+        // ON by default, including fresh installs: seed the persisted value
+        // explicitly so the switch can never render X from an unset default.
+        val sp = PreferenceManager.getDefaultSharedPreferences(requireContext())
+        if (!sp.contains("analytics_enabled_v2")) {
+            sp.edit().putBoolean("analytics_enabled_v2", true).apply()
+        }
+        pref.setDefaultValue(true)
+        pref.isChecked = sp.getBoolean("analytics_enabled_v2", true)
         pref.setOnPreferenceChangeListener { _, v ->
             com.onebitmonochrome.blacksbbox.util.LainAnalytics.setEnabled(requireContext(), v == true)
             true
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Re-sync after view recycling / returning to Settings.
+        findPreference<SwitchPreferenceCompat>("analytics_enabled_v2")?.let { pref ->
+            val sp = PreferenceManager.getDefaultSharedPreferences(requireContext())
+            if (!sp.contains("analytics_enabled_v2")) {
+                sp.edit().putBoolean("analytics_enabled_v2", true).apply()
+            }
+            pref.isChecked = sp.getBoolean("analytics_enabled_v2", true)
         }
     }
 
