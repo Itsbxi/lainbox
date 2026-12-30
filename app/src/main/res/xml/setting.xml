@@ -75,6 +75,11 @@
                 android:title="@string/about_owner_title"
                 android:summary="@string/about_owner_summary" />
 
+        <Preference
+                android:key="about_instagram"
+                android:title="@string/about_instagram_title"
+                android:summary="@string/about_instagram_summary" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>

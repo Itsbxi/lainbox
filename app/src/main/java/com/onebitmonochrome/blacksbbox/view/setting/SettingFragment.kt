@@ -808,7 +808,10 @@ class SettingFragment : PreferenceFragmentCompat() {
     }
 
     private fun initAboutLinks() {
-        val linkMap = mapOf("about_owner" to "https://github.com/Itsbxi")
+        val linkMap = mapOf(
+            "about_owner" to "https://github.com/Itsbxi",
+            "about_instagram" to "https://www.instagram.com/it3sbxi"
+        )
         for ((key, url) in linkMap) {
             findPreference<Preference>(key)?.setOnPreferenceClickListener {
                 com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "navigation")

@@ -34,6 +34,9 @@
   <a href="https://github.com/Itsbxi">
     <img src="https://img.shields.io/badge/Developer-Itsbxi-EC4899?style=for-the-badge&logo=github&logoColor=white" alt="Developer">
   </a>
+  <a href="https://www.instagram.com/it3sbxi">
+    <img src="https://img.shields.io/badge/My%20Instagram-%40it3sbxi-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="My Instagram @it3sbxi">
+  </a>
 </p>
 
 <p align="center">
@@ -59,6 +62,21 @@ At a glance:
 - Per-app Virtual Root, LSPosed modules, and built-in Toki for TikTok
 - Device, SIM, location, and network-identity spoofing per profile
 - A pastel Material 3 Expressive UI with palettes, sounds, and swappable app icons
+
+---
+
+## ✿ Screenshots
+
+<p align="center">
+  <img src="assets/screenshots/settings.svg" alt="LainBox Settings" width="24%">
+  <img src="assets/screenshots/look-feel-crimson.svg" alt="Look and feel, Crimson palette" width="24%">
+  <img src="assets/screenshots/look-feel-light.svg" alt="Look and feel, Light theme" width="24%">
+  <img src="assets/screenshots/device-spoofing.svg" alt="Device spoofing" width="24%">
+</p>
+
+<p align="center">Settings · Look &amp; feel · Palettes · Device spoofing</p>
+
+<p align="center">📸 <strong>My Instagram:</strong> <a href="https://www.instagram.com/it3sbxi">@it3sbxi</a> — tap to open Instagram</p>
 
 ---
 

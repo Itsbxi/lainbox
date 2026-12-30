@@ -249,6 +249,8 @@
     <string name="about_title">About</string>
     <string name="about_owner_title">Itsbxi - LainBox Virtual</string>
     <string name="about_owner_summary">github.com/Itsbxi · Tap to open GitHub</string>
+    <string name="about_instagram_title">My Instagram</string>
+    <string name="about_instagram_summary">@it3sbxi · Tap to open Instagram</string>
 
     <string name="share_logs_chooser_title">Share debug logs</string>
     <string name="share_logs_preparing">Preparing logs...</string>
