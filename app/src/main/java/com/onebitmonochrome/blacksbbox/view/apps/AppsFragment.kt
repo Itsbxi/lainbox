@@ -49,6 +49,7 @@ import kotlin.math.abs
 class AppsFragment : Fragment() {
 
     var userID: Int = 0
+        get() = if (field != 0) field else arguments?.getInt("userID", 0) ?: 0
 
     private lateinit var viewModel: AppsViewModel
 

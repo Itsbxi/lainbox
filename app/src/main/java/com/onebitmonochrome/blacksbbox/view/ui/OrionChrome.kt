@@ -225,6 +225,21 @@ object OrionChrome {
         textCol.addView(subtitleView)
         root.addView(textCol)
 
+        // Tap hero to expand/collapse full title + subtitle
+        // (ellipsized to 2 lines by default).
+        var heroExpanded = false
+        root.isClickable = true
+        root.isFocusable = true
+        root.contentDescription = "$title. $subtitle"
+        root.setOnClickListener {
+            heroExpanded = !heroExpanded
+            titleView.maxLines = if (heroExpanded) Int.MAX_VALUE else 2
+            subtitleView.maxLines = if (heroExpanded) Int.MAX_VALUE else 2
+            titleView.ellipsize = if (heroExpanded) null else TextUtils.TruncateAt.END
+            subtitleView.ellipsize = if (heroExpanded) null else TextUtils.TruncateAt.END
+            LainSounds.play(context, "tap")
+        }
+
         if (showLoader) {
             val loader = MorphingLoaderView(context).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(52), dp(52)).apply {

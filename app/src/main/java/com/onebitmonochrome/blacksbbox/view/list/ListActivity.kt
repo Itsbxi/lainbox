@@ -184,8 +184,13 @@ class ListActivity : BaseActivity() {
             }
 
     private fun finishWithResult(source: String) {
-        intent.putExtra("source", source)
-        setResult(Activity.RESULT_OK, intent)
+        // Fresh result intent, userID copied explicitly: reusing
+        // the launching intent dropped the extra on some paths
+        // and MainActivity defaulted the import to User 0.
+        val result = Intent()
+        result.putExtra("source", source)
+        result.putExtra("userID", intent.getIntExtra("userID", 0))
+        setResult(Activity.RESULT_OK, result)
         val imm: InputMethodManager = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
         window.peekDecorView()?.run { imm.hideSoftInputFromWindow(windowToken, 0) }
         finish()

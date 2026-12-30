@@ -577,7 +577,15 @@ class MainActivity : LoadingActivity() {
             viewBinding.fab.setOnClickListener {
                 try {
                     com.onebitmonochrome.blacksbbox.util.LainSounds.play(this, "navigation")
-                    val userId = currentUser
+                    // Derive from the visible page, not cached
+                    // currentUser: a swipe settling without
+                    // onPageSelected left imports going to User 0
+                    // while User 1 was on screen.
+                    val pos = viewBinding.viewPager.currentItem
+                    val userId = fragmentList.getOrNull(pos)?.let {
+                        it.arguments?.getInt("userID", it.userID) ?: it.userID
+                    } ?: currentUser
+                    currentUser = userId
                     val intent = Intent(this, ListActivity::class.java)
                     intent.putExtra("userID", userId)
                     apkPathResult.launch(intent)

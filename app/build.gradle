@@ -13,7 +13,7 @@ android {
     namespace 'com.onebitmonochrome.blacksbbox'
     compileSdk rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.onebitmonochrome.blacksbbox"
+        applicationId "com.lainbox.virtual"
         minSdk rootProject.ext.minSdk
         targetSdk rootProject.ext.targetSdkVersion
         versionCode rootProject.ext.versionCode

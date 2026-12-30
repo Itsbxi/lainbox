@@ -5,7 +5,7 @@ import java.io.File
 import top.niunaijun.blackbox.BlackBoxCore
 
 object BlackBoxGuestGalleryInstaller {
-    const val PACKAGE_NAME = "com.onebitmonochrome.blackboxgallery"
+    const val PACKAGE_NAME = "com.lainbox.virtual.gallery"
     private const val ASSET_NAME = "blackbox-gallery-stub.apk"
 
     fun ensureInstalled(context: Context, userId: Int): Boolean {

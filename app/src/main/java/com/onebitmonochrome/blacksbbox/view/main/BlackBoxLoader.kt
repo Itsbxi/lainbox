@@ -273,7 +273,7 @@ class BlackBoxLoader {
                                         
                                         val intent =
                                                 android.content.Intent(
-                                                        "com.onebitmonochrome.blacksbbox.REQUEST_STORAGE_PERMISSION"
+                                                        "com.lainbox.virtual.REQUEST_STORAGE_PERMISSION"
                                                 )
                                         intent.putExtra("package_name", packageName)
                                         intent.putExtra("user_id", userId)
