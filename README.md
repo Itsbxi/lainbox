@@ -1,163 +1,212 @@
-# LainBox Virtual - [▣] ᚠᛟᚱᚲ
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/m3-hero-dark.svg">
+    <img src="assets/m3-hero-light.svg" alt="LainBox Virtual — clone, patch and spoof Android apps in a virtual space" width="100%">
+  </picture>
+</p>
 
-Android app virtualization fork (formerly Blacks BlackBox) focused on modern Android compatibility and practical validation workflows.
+<p align="center">
+  <a href="https://github.com/Itsbxi/lainbox/stargazers"><img src="https://img.shields.io/github/stars/Itsbxi/lainbox?style=flat-square&logo=github&color=7478F8&labelColor=E1E0FF" alt="Stars"></a>
+  <a href="https://github.com/Itsbxi/lainbox/network/members"><img src="https://img.shields.io/github/forks/Itsbxi/lainbox?style=flat-square&logo=github&color=A3E635&labelColor=E1E0FF" alt="Forks"></a>
+</p>
 
-**In short**: Android 14+ support, Android 16 network/compat hardening, TikTok/Toki support, device/SIM/network spoofing, optional Tor/proxy routing, QoL improvements, and slight privacy hardening!
+<p align="center">
+  An Android virtual space for cloning apps, patching them at runtime, and controlling what they see —<br>
+  <strong>no host root, no APK rebuilds.</strong>
+</p>
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/m3-chips-dark.svg">
+    <img src="assets/m3-chips-light.svg" alt="Android virtualization, LainPatch, Morphe, Virtual Root, open source" height="40">
+  </picture>
+</p>
 
-## Why this fork? + Scope
+<br>
 
-I made this fork to make the apps I actually care about usable in a virtualized setup.
+<p align="center">
+  <a href="https://github.com/Itsbxi/lainbox/releases">
+    <img src="https://img.shields.io/github/v/release/Itsbxi/lainbox?style=for-the-badge&logo=github&label=Version&color=7478F8&labelColor=3F40C0" alt="Latest Version">
+  </a>
+  <a href="https://github.com/Itsbxi/lainbox/releases">
+    <img src="https://img.shields.io/github/downloads/Itsbxi/lainbox/total?style=for-the-badge&logo=cloud&label=Downloads&color=A3E635&labelColor=456900" alt="Total Downloads">
+  </a>
+  <a href="https://github.com/Itsbxi">
+    <img src="https://img.shields.io/badge/Developer-Itsbxi-EC4899?style=for-the-badge&logo=github&logoColor=white" alt="Developer">
+  </a>
+</p>
 
-- Priority targets: LainBox Virtual working in Work Profile + Instagram and TikTok support
+<p align="center">
+  <strong>Patch sources supported</strong><br>
+  <img src="https://img.shields.io/badge/APK%20Editor-patch.txt-4F4BC4?style=for-the-badge" alt="APK Editor patch.txt">
+  <img src="https://img.shields.io/badge/Morphe-.mpp%20bundles-7A247D?style=for-the-badge" alt="Morphe bundles">
+  <img src="https://img.shields.io/badge/ReVanced-.rvp%20bundles-216036?style=for-the-badge" alt="ReVanced bundles">
+  <img src="https://img.shields.io/badge/Registry-Discovery-0E5B71?style=for-the-badge" alt="Patch Bundle Registry Discovery">
+</p>
 
-- Not everything works yet (and it might never fully do). This fork is deliberately focused on apps I use.
-
-- I *might* take requests if an app is genuinely needed.
-- No game support for now (it’s a whole different level of work).
-
-
-## Changes vs BlackBox & NewBlackbox
-
-- Work profiles now work 100% in my validation path
-
-- Work-profile-aware smoke tooling available (see smoke_install_launch.sh) that targets the correct Android user/profile and produces logs + screenshots.
-- This was necessary because the old workflow was painful: install host → install target inside → debug one issue → repeat... (Super Annoying)
-
-- Android 14+/16 compatibility hardening via additional/updated system-service hooks (e.g. Credential Manager, IME/InputMethodManager, telephony registry)
-
-- Per-profile device and SIM spoofing, including country presets, carrier details, and virtualized telephony identifiers
-
-- Built-in Modern LSPosed module manager with validated background imports, per-user/per-app scope, restart actions, searchable logs, and JSON settings backup/restore. Imported module APKs are not included in settings backups.
-
-- Per-app Virtual Root (`su`) compatibility control that routes shell commands inside the sandbox without requiring host-device root. Virtual apps share the host UID: `id` continues to report that UID, and a grant is not privilege escalation or UID isolation.
-
-- GitHub Actions signed release APK builds with downloadable artifacts
-
-- Privacy-first behavior tightened in PackageManager surfaces, with an explicit opt-in compatibility fallback toggle (`host_signing_fallback`)
-
-- TikTok cloned from installed apps no longer gets stuck loading; LSPosed/virtual-root hooks are gated to opted-in apps to avoid TikTok regressions
-
-- Built-in Toki features for TikTok (no separate module to clone/import/scope): feed filters, auto-scroll, background audio, clean layout, author region, comment translation, and region hiding with SIM/language/timezone/GPS presets. Enable them in Toki settings, then restart TikTok inside LainBox Virtual.
-
-- Legacy Xposed module support alongside modern LSPosed modules, with auto-registration of cloned/imported modules (default disabled) and per-app module loading fixes
-
-- Per-app Virtual Shizuku simulator (opt-in; restart the app after toggling)
-
-- Network identity controls: fake local IP/gateway/DNS, proxy routing, timezone/locale spoofing, and optional built-in Tor routing. Proxy/Tor routing is fail-closed where configured, but applies to HTTP/HTTPS and Java sockets — native code, UDP, and QUIC/HTTP3 may bypass it. Tor is slow and some apps (including TikTok) may block Tor exits.
-
-- Material You / Material 3 UI refresh with Auto/Light/Dark theme (system default), dynamic color, motion, and M3 loading screens
-
-## Changelog
-### 19.12.26 - Renamed to LainBox Virtual
-
-The app is now called **LainBox Virtual**, with a new launcher/splash icon. The package name is unchanged, so this installs as an update over Blacks BlackBox and keeps existing data. Upstream BlackBox/NewBlackbox credits and internal code names are unchanged.
-
-### 16.12.26 - TikTok fix, built-in Toki, Tor/proxy routing, and Material You
-
-Merged `fix/tiktok-stuck-loading` into `main`. TikTok cloned from installed apps should no longer get stuck loading, and LSPosed/virtual-root hooks are now gated to opted-in apps.
-
-Added built-in Toki features for TikTok, so there is no separate module to clone, import, or scope: turn on the master switch in Toki settings, pick features, then restart TikTok inside LainBox Virtual. Includes feed filters, auto-scroll, background audio, clean layout, author region, comment translation, and region hiding.
-
-Also added legacy Xposed module support, auto-registration of cloned/imported modules, a per-app Virtual Shizuku simulator, fake local IP/proxy/timezone/locale controls, optional built-in Tor routing, and a Material You / Material 3 UI refresh.
-
-Network caveat: proxy/Tor routing covers HTTP/HTTPS and Java sockets; native code, UDP, and QUIC/HTTP3 may bypass it. Fake local IP alone does not hide your public IP or country from servers.
-
-### 08.12.26 - SIM/carrier spoofing and APK builds
-
-Extended Device Spoofing with optional SIM and carrier values: country presets, SIM/network country ISO, MCC+MNC, carrier name, SIM state, IMSI, ICCID, and phone number. Virtualized telephony and active subscription info calls return the configured values when SIM spoofing is enabled.
-
-Added a GitHub Actions workflow that builds the debug APK on pushes to `main` and uploads it as the `Blacks-BlackBox-debug-apk` artifact.
-
-### 09.12.26 - Virtual su and module-manager hardening
-
-The native `execve` hook checks the su executable before consulting a cached atomic virtual-root flag; it never attaches to the VM or calls Java from the exec hook. Root-setting changes are broadcast to running virtual-app processes. The `su` shim supports command mode, optional user selection, version flags, and `--mount-master` compatibility, but always executes with the virtual app's own UID. `id` therefore reports the app process UID, not UID 0; a disabled virtual-root setting blocks `su` instead of falling through to a host binary.
-
-Module APK imports now require module metadata and an entry list, reject malformed scope package names, and report actionable import errors. Repeated module-load failures are isolated and disable that module after three failures, with the last failure reason visible in the module list. Module imports and manager list queries run off the UI thread.
-
-Virtual su now supports per-user/app timed grants, approval prompts, capped audit logs, optional notifications, and a manager with search, filters, request history, and revoke controls. The module manager adds per-user/per-app scope controls, app restart, filtered/copyable/exportable logs, and versioned JSON settings backup/restore. Backups restore settings for modules already imported; APKs remain separate. The manual Android workflow produces signed release APKs.
-
-### 10.05.26 - 4.71 Update: .apks support and gallery reworked and updated slightly
-
-#### Gallery . ݁₊ ⊹ . ݁˖ . ݁
-Gallery preview now exposes a ```Share to app``` sheet inside Black's B-Box. Images and videos are shared as URIs, and the selected app is started with temporary read permission when it supports the content type.
-
-#### APKS / Split APK install
-Added support for installing `.apks` bundles inside Black's B-Box.
-
-If you have a split APK bundle, rename it to `.apks` and install it from inside Black's B-Box through the normal import flow.
-### 30.03.26 - 4.6 Update: Freezing, Device Spoofing, and Media Sharing
-
-#### Gallery . ݁₊ ⊹ . ݁˖ . ݁
-Added a ```Send to BlackBox Gallery``` share target that lets users send photos and videos from the phone’s gallery into the virtualized B-Box.
-
-Also includes a barebones gallery app inside Black's B-Box. It even plays videos!
-Barebones, but it works!
-
-#### Freeze ₊˚｡⋆❆⋆｡˚₊
-
-Added a freezer button that lets you instantly freeze and kill a running app.
-
-Ending Instagram doomscrolling with a single click. It is satisfying to do to be honest.
->Settings -> ```Freeze App instantly```
-
-Also added an auto-freeze feature that can automatically freeze apps when you leave BlackBox.
->Main view -> Snowflake button
-
-Lastly you can choose per app whether it should be excluded from auto-freeze, so selected apps stay running while everything else is frozen automatically. A bit janky, but it works.
-
->Enable auto-freeze -> Long-press app in Black’s B-Box -> ```Freeze Options```
-
-#### 𝔻𝕖𝕧𝕚𝕔𝕖 𝕊𝕡𝕠𝕠𝕗𝕚𝕟𝕘
-
-Added device spoofing, so apps inside BlackBox can see a custom device model, manufacturer, and Android ID.
->Main view -> More options menu -> ```Device Spoofing```
 ---
-#### 
-### 27.03.26
-Brave Browser now runs inside Black’s B-Box on Android 16 (launches successfully and reaches the home/new-tab screen).
 
-## Current status
+## ✿ Overview
 
-- Builds successfully with `:app:assembleDebug`
-- Targets physical ARM64 devices as the primary test path
-- Smoke install+launch flow validated for main + work profiles
-- VPN mode intentionally disabled on Android 14+ until full forwarding is implemented, it was simply not working
-- TikTok/Toki, Tor/proxy routing, Virtual Shizuku, and legacy Xposed support are newer and still need broader device validation
+LainBox Virtual is an Android app-virtualization fork (formerly Blacks BlackBox, originally BlackBox) focused on modern Android compatibility and the apps its developer actually uses. Cloned apps run inside virtual users with their own data, while LainPatch layers runtime patches over them — GameGuardian-style, gated on Virtual Root, without rebuilding or re-signing the guest APK.
 
+> Clone it. Patch it. Spoof what it sees. Launch it — all inside one virtual space.
 
-## Project goals (maybe)
+At a glance:
 
-- Improve Android 14+/16 app compatibility (system-service enforcement + crash fixes)
-- Keep validation practical: smoke install/launch runs that produce logs + screenshots
-- Support both main profile and work profiles (multi-user aware)
-- Prefer privacy-first defaults, with explicit opt-in compatibility fallbacks when needed
+- Multiple virtual users, each with its own cloned apps and data
+- Runtime patching from APK Editor packs, Morphe/ReVanced bundles, and universal toggles
+- Per-app Virtual Root, LSPosed modules, and built-in Toki for TikTok
+- Device, SIM, location, and network-identity spoofing per profile
+- A pastel Material 3 Expressive UI with palettes, sounds, and swappable app icons
 
+---
 
-## Quick start
+## ✿ What makes LainBox different
+
+Most cloners stop at running a second copy. LainBox treats the clone as something you can *shape*: import a patch file and it works out what the patch needs, builds a cached overlay in the background with live progress, and only lets the app launch once the overlay is finished — blocked with an error sound before, a finished popup with a success sound after. Universal patches (Remove Ads, Hide Root, Allow Screenshots, and more) are one tap per app.
+
+The patch engine itself is hot-updatable and editable inside the app, so small engine fixes don't mean downloading a whole new APK. And when something breaks, the Send logs collector bundles the evidence into one zip you choose to share — nothing is uploaded silently.
+
+---
+
+## ✿ Feature atlas
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>🫧 Virtual users &amp; cloning</strong><br>
+      Clone installed apps or import APKs into separate virtual users, each with isolated data. Swipe between users; imports land in the user you're looking at.<br><br>
+      <code>Multi-user</code> <code>APK import</code> <code>Shortcuts</code>
+    </td>
+    <td width="50%" valign="top">
+      <strong>🧩 LainPatch runtime patching</strong><br>
+      APK Editor <code>patch.txt</code> packs and plain patch files applied as a cached overlay — match/replace, add/remove files, manifest and compiled-resource editing, swaps and start hooks. No APK rebuild, no re-sign.<br><br>
+      <code>Overlay cache</code> <code>Needs preflight</code> <code>Launch gate</code>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>🪄 Morphe &amp; ReVanced bundles</strong><br>
+      An embedded Morphe Patcher runs compiled <code>.mpp</code>/<code>.rvp</code> patches on the merged guest. Multi-app bundles only show patches for the app you're patching, plus universals. Discovery browses the Patch Bundle Registry with download progress.<br><br>
+      <code>Per-app filtering</code> <code>Discovery</code> <code>Patches Manager</code>
+    </td>
+    <td width="50%" valign="top">
+      <strong>🎛️ Universal patches</strong><br>
+      One-tap toggles per cloned app: Remove Ads, Remove Tracking, Allow Screenshots, Block Vibration, Keep Screen On, Hide Root, license/signature-check removal, and more.<br><br>
+      <code>Remove Ads</code> <code>Hide Root</code> <code>Per-app</code>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>👑 Virtual Root &amp; modules</strong><br>
+      Per-app Virtual Root (<code>su</code>) inside the sandbox without host root, a Magisk-style Superuser screen, a modern LSPosed module manager with per-user/per-app scope, and built-in Toki features for TikTok.<br><br>
+      <code>Virtual su</code> <code>LSPosed</code> <code>Toki</code>
+    </td>
+    <td width="50%" valign="top">
+      <strong>🎭 Spoofing</strong><br>
+      Per-profile device and SIM spoofing with country presets, fake location, and network-identity controls — fake local IP/gateway/DNS, proxy and optional Tor routing, timezone/locale spoofing.<br><br>
+      <code>Device</code> <code>SIM</code> <code>Proxy / Tor</code>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <strong>🌐 Real wires, with off switches</strong><br>
+      A cloned VPN can create a real TUN (with a main-menu disable toggle), and GMS delegation can let clones reach host Google services. Both reach outside the sandbox, so both can be turned off — clones otherwise stay on virtual storage and share nothing.<br><br>
+      <code>Cloned VPN</code> <code>GMS delegation</code> <code>Isolation first</code>
+    </td>
+    <td width="50%" valign="top">
+      <strong>🎨 Lain theme</strong><br>
+      Pastel bento UI in Light, Dusk, Dark, and OLED with switchable palettes, Space Grotesk, spring motion, pill switches everywhere, soft SoundPool effects per action, and multiple app-icon looks.<br><br>
+      <code>Palettes</code> <code>Sounds</code> <code>Icon looks</code>
+    </td>
+  </tr>
+</table>
+
+### And a lot more
+
+- **Patches Manager** — every downloaded or imported patch lives in one central library, ready to add to another app without downloading again
+- **Hot-updatable patch engine** with an in-app Engine Editor and a small script layer
+- **Built-in Gallery and File Manager** (host-only; clones stay on virtual storage unless you grant all-files access)
+- **Forced update splash** — when a newer release exists, the app shows what's new and updates in place, keeping clones and data
+- **Send logs** — one-tap log bundle for bug reports, shared only when you tap share
+- **Android 14+/16 hardening**, work-profile support, and TikTok/Toki compatibility work
+
+---
+
+## ✿ Install
+
+1. Download `app-debug.apk` from the [latest release](https://github.com/Itsbxi/lainbox/releases/latest).
+2. Install it (allow installs from your browser/file manager when Android asks).
+3. Open LainBox Virtual, clone an app, and launch it. Long-press a clone for Patch, Virtual Root, and more.
+
+> **Package name:** LainBox Virtual now uses `com.lainbox.virtual`. Builds with the new package install as a fresh app next to older Blacks BlackBox builds — clones and settings do not carry over automatically. Later builds with the same package and signing key install over each other keeping data.
+
+> **Phone Manager warning:** some OEM scanners (e.g. OPPO Phone Manager) flag virtualization/hooking apps as a "risk". That's a heuristic on what the app *can* do, not a detection of malware in it. Tap **Ignore** / **Add to allowlist** if you trust the build you downloaded from this repo's releases.
+
+---
+
+## ✿ How patching works
+
+1. **Add a patch** to a cloned app — an APK Editor pack, a Morphe/ReVanced bundle from Discovery or your files, or a universal toggle. Virtual Root is enabled for patched apps.
+2. **LainPatch checks what it needs** and skips impossible steps with a reason instead of freezing.
+3. **The overlay builds in the background** with a live 0–100% progress bar. Trying to launch early shows a "can't open yet" popup with an error sound.
+4. **When it finishes**, a popup offers **Launch now** with a success sound. The overlay is cached — it only rebuilds when the patch, engine, or app changes.
+
+Full format and engine details live in [LAINPATCH.md](LAINPATCH.md).
+
+---
+
+## ✿ How the project is structured
+
+| Module | What it is |
+|---|---|
+| `app/` | The LainBox Virtual UI — apps, settings, Look & feel, Patch, Discovery, Patches Manager |
+| `Bcore/` | The virtualization core and the LainPatch engine (`top.niunaijun.blackbox`) |
+| `black-reflection/` | Reflection helpers for hidden Android APIs |
+| `compiler/` | Annotation processor generating reflection proxies |
+| `blackbox-gallery-stub/` | The virtual gallery stub installed into virtual users |
+
+Internal code names still say BlackBox in places; the app, package, and UI are LainBox Virtual.
+
+---
+
+## ✿ Building
+
+You need JDK 17+ and the Android SDK. CI is the reference build:
 
 ```bash
 ./gradlew :app:assembleDebug
-
-bash tools/smoke_install_launch.sh \
-  --serial YOUR_DEVICE_SERIAL \
-  --android-user-id 0 \
-  --user-id 0 \
-  --package-name com.instagram.android \
-  --minutes 1 \
-  /path/to/APK.apk
+./gradlew :Bcore:buildPatchEngineDex   # hot-update engine dex
 ```
 
-## Credits
+Releases are built by GitHub Actions on every push to `main` and published with the APK plus `lainpatch-engine-v<N>.dex` for the in-app engine updater. Debug builds use one fixed public debug key so they install over each other keeping data — it is a debug key, not a release identity.
 
-- Itsbxi - Fork maintainer; Android compatibility work, device/SIM spoofing, and APK build workflow
-- Black00Z - Blacks BlackBox
-- ALEX5402 - NewBlackbox
-- asLody - VirtualApp
-- didi - VirtualAPK
-- jmpews - Dobby
-- hexhacking - xDL
-- CodingGay - BlackReflection
-- tiann - FreeReflection
+---
 
-Made with (a lot of) Legacy Code and AI.
+## ✿ Privacy & safety notes
+
+- Clones run on **virtual storage**; only the built-in File Manager (host side) can reach real phone storage, unless you grant a clone all-files access yourself.
+- **GMS delegation is opt-in**: with it on, host Google services see LainBox's identity and per-guest Google data can merge under it; with it off, nothing is shared.
+- **Cloned VPN** routing is real and phone-wide (one VPN at a time on Android); the menu toggle blocks it immediately.
+- Logs leave the phone **only** through the Send logs actions you tap. No silent upload.
+- Virtual Root is a sandbox compatibility layer, not host privilege escalation: guests still share the host UID.
+
+---
+
+## ✿ Contributing
+
+Issues and pull requests are welcome. If a cloned app misbehaves, attach a **Send logs** zip for that app plus your Android version and what you tapped — it makes diagnosis possible. Please keep changes scoped, and say plainly what is not wired yet rather than shipping a toggle that does nothing.
+
+---
+
+## ✿ Credits
+
+- [Itsbxi](https://github.com/Itsbxi) — LainBox Virtual, LainPatch, and this fork's direction
+- BlackBox / NewBlackbox upstream — the virtualization core this is built on
+- [Morphe](https://github.com/MorpheApp) — the embedded patcher (GPL-3.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md))
+- [Orion Store](https://github.com/RookieEnough/Orion-Store) — UI inspiration for the Lain theme and this README's layout
+
+## ✿ License
+
+See [LICENSE](LICENSE). Bundled third-party components keep their own licenses — distributing builds that embed Morphe Patcher makes the combined work GPL-3.0, as noted in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
