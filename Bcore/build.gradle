@@ -190,11 +190,20 @@ tasks.register('buildPatchEngineDex') {
                 def extracted = new File(cpDir,
                         dep.name.replace('.aar', '-classes.jar'))
                 if (!extracted.isFile()) {
-                    copy {
-                        from zipTree(dep)
-                        include 'classes.jar'
-                        into cpDir
-                        rename 'classes.jar', extracted.name
+                    // Project.copy was removed in Gradle 9; extract
+                    // classes.jar from the AAR manually.
+                    def zip = new java.util.zip.ZipFile(dep)
+                    try {
+                        def entry = zip.getEntry('classes.jar')
+                        if (entry != null) {
+                            zip.getInputStream(entry).withCloseable { input ->
+                                extracted.withOutputStream { output ->
+                                    output << input
+                                }
+                            }
+                        }
+                    } finally {
+                        zip.close()
                     }
                 }
                 if (extracted.isFile()) classpath << extracted.absolutePath
@@ -204,7 +213,8 @@ tasks.register('buildPatchEngineDex') {
         }
         // Sibling project classes (black-reflection etc.).
         rootProject.subprojects.each { sub ->
-            def subClasses = new File(sub.buildDir,
+            def subClasses = new File(
+                    sub.layout.buildDirectory.get().asFile,
                     'intermediates/javac/debug/classes')
             if (subClasses.isDirectory()) {
                 classpath << subClasses.absolutePath
@@ -220,7 +230,16 @@ tasks.register('buildPatchEngineDex') {
         classpath.unique().each { command += ['--classpath', it] }
         command += inputs.collect { it.absolutePath }
         logger.lifecycle("Dexing ${inputs.size()} patch engine classes -> lainpatch-engine-v${engineVersion}.dex")
-        exec { commandLine command }
+        // Project.exec was removed in Gradle 9; run d8 via
+        // ProcessBuilder (same pattern as generateBlackBoxJarAssets).
+        def proc = new ProcessBuilder(command)
+                .redirectErrorStream(true).start()
+        def d8Out = proc.inputStream.text
+        int d8Rc = proc.waitFor()
+        if (d8Rc != 0) {
+            throw new GradleException("d8 failed (exit=$d8Rc): $d8Out")
+        }
+        if (d8Out) logger.lifecycle(d8Out)
         def dex = new File(dexOutDir, 'classes.dex')
         if (!dex.isFile()) throw new GradleException('d8 produced no classes.dex')
         def dest = new File(out, "lainpatch-engine-v${engineVersion}.dex")
