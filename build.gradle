@@ -5,13 +5,19 @@ alias(libs.plugins.android.application) apply false
     alias(libs.plugins.android.library) apply false
 }
 
+// CI run number drives the public version so every release is distinct
+// (Orion Store / Android settings showed the same 4.7.1 / date for all
+// builds). versionCode stays above the old static 460 and increases with
+// every run, so each build installs over the previous one as an update.
+def lainboxBuildNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '0').toInteger()
+
 ext {
     compileSdkVersion = 35
-    targetSdkVersion = 28 
+    targetSdkVersion = 28
 
     minSdk = 21
-    versionCode = 460
-    versionName = "4.7.1"
+    versionCode = 460 + lainboxBuildNumber
+    versionName = lainboxBuildNumber > 0 ? "build-${lainboxBuildNumber}" : "4.7.1-dev"
     xVersion = '1.1.0'
     hiddenApiBypass = '4.3'
 }
