@@ -70,7 +70,7 @@
 
     <PreferenceCategory app:title="Privacy">
         <SwitchPreferenceCompat
-                android:key="analytics_opt_in"
+                android:key="analytics_enabled_v2"
                 android:title="Share anonymous usage stats"
                 android:summary="On by default. Once a day sends a random install id, app version, Android version and language so the developer can count users and countries. No IP stored, no app names, no accounts. Turning off deletes the id."
                 android:defaultValue="true" />

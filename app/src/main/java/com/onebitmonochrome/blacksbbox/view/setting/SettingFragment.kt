@@ -558,7 +558,7 @@ class SettingFragment : PreferenceFragmentCompat() {
     }
 
     private fun initAnalytics() {
-        val pref = findPreference<SwitchPreferenceCompat>("analytics_opt_in") ?: return
+        val pref = findPreference<SwitchPreferenceCompat>("analytics_enabled_v2") ?: return
         pref.isChecked = com.onebitmonochrome.blacksbbox.util.LainAnalytics.isEnabled(requireContext())
         pref.setOnPreferenceChangeListener { _, v ->
             com.onebitmonochrome.blacksbbox.util.LainAnalytics.setEnabled(requireContext(), v == true)
