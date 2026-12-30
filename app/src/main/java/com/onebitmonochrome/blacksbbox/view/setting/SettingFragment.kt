@@ -554,6 +554,16 @@ class SettingFragment : PreferenceFragmentCompat() {
 
         initSendLogs()
         initAboutLinks()
+        initAnalytics()
+    }
+
+    private fun initAnalytics() {
+        val pref = findPreference<SwitchPreferenceCompat>("analytics_opt_in") ?: return
+        pref.isChecked = com.onebitmonochrome.blacksbbox.util.LainAnalytics.isEnabled(requireContext())
+        pref.setOnPreferenceChangeListener { _, v ->
+            com.onebitmonochrome.blacksbbox.util.LainAnalytics.setEnabled(requireContext(), v == true)
+            true
+        }
     }
 
     private fun initHostSigningFallback() {

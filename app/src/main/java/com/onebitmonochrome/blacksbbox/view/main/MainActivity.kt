@@ -72,6 +72,7 @@ class MainActivity : LoadingActivity() {
             }
 
             setContentView(viewBinding.root)
+            com.onebitmonochrome.blacksbbox.util.LainAnalytics.pingIfDue(this)
             // Safe insets so toolbar and floating pill dock clear system bars.
             try {
                 val baseTop = viewBinding.toolbarLayout.root.paddingTop
