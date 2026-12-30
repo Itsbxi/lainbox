@@ -11,9 +11,10 @@ import java.util.UUID
 import kotlin.concurrent.thread
 
 /**
- * Opt-in, anonymous usage ping for the LainBox admin dashboard.
- * OFF by default. Nothing is sent unless the user enables
- * Settings -> "Share anonymous usage stats" AND an endpoint is set.
+ * Anonymous usage ping for the LainBox admin dashboard.
+ * ON by default; user can turn it off in
+ * Settings -> Privacy -> "Share anonymous usage stats".
+ * Nothing is sent until an endpoint is set.
  * Sent: random install id, app version, Android SDK, language.
  * NOT sent: IP (server derives country only, never stores IP),
  * package names, accounts, device identifiers, location.
@@ -29,7 +30,7 @@ object LainAnalytics {
     private const val DAY_MS = 24L * 60 * 60 * 1000
 
     fun isEnabled(ctx: Context): Boolean =
-        PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean(KEY_ENABLED, false)
+        PreferenceManager.getDefaultSharedPreferences(ctx).getBoolean(KEY_ENABLED, true)
 
     fun setEnabled(ctx: Context, on: Boolean) {
         val sp = PreferenceManager.getDefaultSharedPreferences(ctx)

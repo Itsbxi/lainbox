@@ -221,6 +221,7 @@ Releases are built by GitHub Actions on every push to `main` and published with 
 - Clones run on **virtual storage**; only the built-in File Manager (host side) can reach real phone storage, unless you grant a clone all-files access yourself.
 - **GMS delegation is opt-in**: with it on, host Google services see LainBox's identity and per-guest Google data can merge under it; with it off, nothing is shared.
 - **Cloned VPN** routing is real and phone-wide (one VPN at a time on Android); the menu toggle blocks it immediately.
+- LainBox sends an **anonymous** ping at most once a day (on by default; turn it off in Settings → Privacy → "Share anonymous usage stats"): a random install id, app version, Android version and language, so the developer can count users and countries. No IP stored, no app names, no accounts. Turning it off deletes the id.
 - Logs leave the phone **only** through the Send logs actions you tap. No silent upload.
 - Virtual Root is a sandbox compatibility layer, not host privilege escalation: guests still share the host UID.
 
