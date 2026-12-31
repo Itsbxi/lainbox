@@ -47,7 +47,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Blacks-BlackBox Build ${{ github.run_number }}
+          name: LainBox Build ${{ github.run_number }}
           files: |
             app/build/outputs/apk/debug/*.apk
             Bcore/build/outputs/lainpatch-engine/lainpatch-engine-v*.dex
