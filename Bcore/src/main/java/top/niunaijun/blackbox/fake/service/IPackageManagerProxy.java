@@ -28,6 +28,7 @@ import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
+import top.niunaijun.blackbox.core.env.ClonePermissions;
 import top.niunaijun.blackbox.core.env.SamsungHealthCompat;
 import top.niunaijun.blackbox.core.shizuku.VirtualShizuku;
 import top.niunaijun.blackbox.fake.FakeCore;
@@ -902,6 +903,13 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String permission = (String) args[0];
             String packageName = (String) args[1];
             
+            Boolean clonePerm = ClonePermissions.explicitState(
+                    BActivityThread.getUserId(), packageName, permission);
+            if (clonePerm != null) {
+                return clonePerm ? PackageManager.PERMISSION_GRANTED
+                        : PackageManager.PERMISSION_DENIED;
+            }
+
             
             if (VirtualShizuku.PERMISSION_API_V23.equals(permission)
                     && VirtualShizuku.isEnabledForCurrentGuest()) {
@@ -937,6 +945,13 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             String permission = (String) args[0];
             String packageName = (String) args[1];
             
+            Boolean clonePerm = ClonePermissions.explicitState(
+                    BActivityThread.getUserId(), packageName, permission);
+            if (clonePerm != null) {
+                return clonePerm ? PackageManager.PERMISSION_GRANTED
+                        : PackageManager.PERMISSION_DENIED;
+            }
+
             
             if (VirtualShizuku.PERMISSION_API_V23.equals(permission)
                     && VirtualShizuku.isEnabledForCurrentGuest()) {

@@ -571,6 +571,11 @@ class AppsFragment : Fragment() {
                     com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "success")
                     ShortcutUtil.createShortcut(requireContext(), userID, data)
                 }
+                R.id.app_permissions -> {
+                    com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "navigation")
+                    com.onebitmonochrome.blacksbbox.view.setting.PermissionManagerActivity
+                        .start(requireContext(), userID, data.packageName, data.name)
+                }
                 R.id.app_freeze_options -> {
                     com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "tap")
                     showFreezeOptions(data)

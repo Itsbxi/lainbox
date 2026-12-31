@@ -79,6 +79,7 @@
         <activity android:name=".view.setting.SettingActivity" />
         <activity android:name=".view.setting.LookFeelActivity" android:exported="false" android:label="Look &amp; feel" />
         <activity android:name=".view.setting.SoundEffectsActivity" android:exported="false" android:label="Sound effects" />
+        <activity android:name=".view.setting.PermissionManagerActivity" android:exported="false" android:label="Permissions" />
         <activity android:name=".view.gms.GmsManagerActivity" />
         <activity android:name=".view.spoof.DeviceSpoofingActivity" />
         <activity android:name=".view.modules.LSPosedModulesActivity" />

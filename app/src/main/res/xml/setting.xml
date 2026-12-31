@@ -62,6 +62,11 @@
                 app:defaultValue="false" />
 
         <Preference
+                android:key="permission_manager"
+                android:title="Permissions"
+                android:summary="Per-clone permission toggles" />
+
+        <Preference
                 android:key="send_logs"
                 android:title="@string/send_logs_title"
                 android:summary="@string/send_logs_summary" />

@@ -49,12 +49,12 @@ class SettingFragment : PreferenceFragmentCompat() {
             }
 
     // ---- Orion bento settings hub (Electric Indigo & Acid Lime cards, drag to reorder) ----
-    private val hubDefault = listOf("look_feel", "use_vpn_network", "gms_manager", "send_logs", "about_owner", "all")
+    private val hubDefault = listOf("look_feel", "permission_manager", "use_vpn_network", "gms_manager", "send_logs", "about_owner", "all")
     private fun hubOrder(): MutableList<String> {
         val sp = PreferenceManager.getDefaultSharedPreferences(requireContext())
         val saved = sp.getString("settings_hub_order", null)
             ?.split(",")?.filter { it in hubDefault }?.toMutableList()
-        return if (saved != null && saved.size == hubDefault.size) saved else hubDefault.toMutableList()
+        return if (saved != null) (saved + hubDefault.filter { it !in saved }).toMutableList() else hubDefault.toMutableList()
     }
 
     override fun onCreateView(inflater: android.view.LayoutInflater, container: android.view.ViewGroup?, savedInstanceState: Bundle?): android.view.View {
@@ -141,6 +141,7 @@ class SettingFragment : PreferenceFragmentCompat() {
 
         val meta = mapOf(
             "look_feel" to arrayOf("◉", "Look & feel", "Theme, font & audio"),
+            "permission_manager" to arrayOf("⛨", "Permissions", "Per-clone toggles"),
             "use_vpn_network" to arrayOf("◎", "Network", "Cloned VPN real TUN"),
             "gms_manager" to arrayOf("⬢", "Google services", "GMS manager"),
             "send_logs" to arrayOf("♫", "Send logs", "Share debug logs"),
@@ -153,7 +154,7 @@ class SettingFragment : PreferenceFragmentCompat() {
             when (key) {
                 "look_feel" -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.INDIGO
                 "all" -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.LIME_SOFT
-                "use_vpn_network", "send_logs" ->
+                "permission_manager", "use_vpn_network", "send_logs" ->
                     com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.INDIGO_SOFT
                 else -> com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.CardRole.SURFACE
             }
@@ -532,6 +533,7 @@ class SettingFragment : PreferenceFragmentCompat() {
 
         initGms()
         initLookFeel()
+        initPermissionManager()
         initHostSigningFallback()
         initInstantFreezeButton()
 
@@ -738,6 +740,14 @@ class SettingFragment : PreferenceFragmentCompat() {
             com.onebitmonochrome.blacksbbox.view.ui.OrionChrome.styleAlertDialog(dlg)
 
             false
+        }
+    }
+
+    private fun initPermissionManager() {
+        val pref = findPreference<Preference>("permission_manager") ?: return
+        pref.setOnPreferenceClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "navigation")
+            PermissionManagerActivity.start(requireContext()); true
         }
     }
 
