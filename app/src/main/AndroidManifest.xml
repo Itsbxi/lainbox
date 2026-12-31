@@ -266,6 +266,7 @@
             </intent-filter>
         </activity-alias>
         <activity android:name=".view.files.FileManagerActivity" android:exported="false" android:label="File Manager" />
+        <activity android:name=".view.main.OnboardingActivity" android:exported="false" android:label="Welcome" />
         <activity android:name=".view.list.ListActivity" />
         <activity android:name=".view.fake.FakeManagerActivity" />
 

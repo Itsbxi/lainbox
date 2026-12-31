@@ -897,7 +897,8 @@ class SettingFragment : PreferenceFragmentCompat() {
     private fun initAboutLinks() {
         val linkMap = mapOf(
             "about_owner" to "https://github.com/Itsbxi",
-            "about_instagram" to "https://www.instagram.com/it3sbxi"
+            "about_instagram" to "https://www.instagram.com/it3sbxi",
+            "about_telegram" to "https://t.me/lainboxchat"
         )
         for ((key, url) in linkMap) {
             findPreference<Preference>(key)?.setOnPreferenceClickListener {

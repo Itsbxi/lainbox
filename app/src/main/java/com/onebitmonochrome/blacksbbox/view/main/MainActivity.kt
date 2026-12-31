@@ -210,6 +210,7 @@ class MainActivity : LoadingActivity() {
     override fun onResume() {
         super.onResume()
         try { com.onebitmonochrome.blacksbbox.util.LainMessages.start(this) } catch (_: Throwable) {}
+        maybeShowTelegramPopup()
         // Menu is closed when we come back: dots, not X.
         try {
             (viewBinding.toolbarLayout.toolbar.tag as?
@@ -222,6 +223,40 @@ class MainActivity : LoadingActivity() {
         } catch (e: Exception) {
             Log.e(TAG, "Error refreshing freeze FAB state: ${e.message}")
         }
+    }
+
+    /** One-time popup after the welcome flow: join the Telegram
+     *  channel for latest updates + feedback & chat. Shown once. */
+    private fun maybeShowTelegramPopup() {
+        try {
+            val sp = androidx.preference.PreferenceManager
+                .getDefaultSharedPreferences(this)
+            if (!sp.getBoolean(OnboardingActivity.KEY_DONE, false)) return
+            if (sp.getBoolean(OnboardingActivity.KEY_TELEGRAM_POPUP, false)) return
+            if (com.onebitmonochrome.blacksbbox.view.update.UpdateGate.blocking) return
+            sp.edit().putBoolean(OnboardingActivity.KEY_TELEGRAM_POPUP, true).apply()
+            viewBinding.root.postDelayed({
+                if (isFinishing || isDestroyed) return@postDelayed
+                try {
+                    AlertDialog.Builder(this)
+                        .setTitle("Join us on Telegram ✈")
+                        .setMessage(
+                            "Join the LainBox Telegram channel for the " +
+                                "latest updates and new builds, and the " +
+                                "feedback & chat group to talk with us.")
+                        .setPositiveButton("Join") { _, _ ->
+                            com.onebitmonochrome.blacksbbox.util.LainSounds
+                                .play(this, "navigation")
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW,
+                                    Uri.parse(OnboardingActivity.TELEGRAM_CHAT)))
+                            } catch (_: Exception) { }
+                        }
+                        .setNegativeButton("Later", null)
+                        .show()
+                } catch (_: Exception) { }
+            }, 700L)
+        } catch (_: Exception) { }
     }
 
     override fun onPause() {

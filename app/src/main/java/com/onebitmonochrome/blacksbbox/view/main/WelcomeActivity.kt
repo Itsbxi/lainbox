@@ -22,7 +22,11 @@ class WelcomeActivity : AppCompatActivity() {
     }
 
     private fun jump() {
-        MainActivity.start(this)
+        if (!OnboardingActivity.isDone(this)) {
+            OnboardingActivity.start(this)
+        } else {
+            MainActivity.start(this)
+        }
         finish()
     }
 

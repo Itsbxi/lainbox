@@ -97,6 +97,11 @@
                 android:title="@string/about_instagram_title"
                 android:summary="@string/about_instagram_summary" />
 
+        <Preference
+                android:key="about_telegram"
+                android:title="@string/about_telegram_title"
+                android:summary="@string/about_telegram_summary" />
+
     </PreferenceCategory>
 
 </PreferenceScreen>
