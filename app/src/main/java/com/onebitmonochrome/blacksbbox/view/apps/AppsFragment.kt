@@ -61,6 +61,14 @@ class AppsFragment : Fragment() {
     private var appActionsSheet: BottomSheetDialog? = null
     private var gridEntrancePlayed = false
 
+    // True while the empty state is already on screen. The apps
+    // LiveData re-emits on every refresh (onStart, service callback,
+    // result handling), and re-running showEmpty() + fadeSlideIn()
+    // for each emission restarted the entrance from alpha 0, so an
+    // empty user page flashed in a loop. Only animate the
+    // transition into empty, not every empty emission.
+    private var emptyStateShown = false
+
     // Registered at most once while services are still starting;
     // removed in onDestroyView. (Registering on every onStart used
     // to stack callbacks and, once services were up, the callback
@@ -653,9 +661,13 @@ class AppsFragment : Fragment() {
                         mAdapter.setItems(it)
                         (activity as? MainActivity)?.updateHeroStats(userID, it.size)
                         if (it.isEmpty()) {
-                            viewBinding.stateView.showEmpty()
-                            viewBinding.stateView.fadeSlideIn()
+                            if (!emptyStateShown) {
+                                emptyStateShown = true
+                                viewBinding.stateView.showEmpty()
+                                viewBinding.stateView.fadeSlideIn()
+                            }
                         } else {
+                            emptyStateShown = false
                             viewBinding.stateView.showContent()
                             if (firstContent) {
                                 gridEntrancePlayed = true
@@ -730,6 +742,9 @@ class AppsFragment : Fragment() {
             popupMenu = null
             viewBinding.recyclerView.itemAnimator = null
             viewBinding.recyclerView.layoutAnimation = null
+            // Next view starts from a fresh StateView, so the empty
+            // state must be allowed to show/animate once again.
+            emptyStateShown = false
         } catch (_: Exception) {
         }
         super.onDestroyView()

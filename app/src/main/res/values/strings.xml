@@ -108,6 +108,9 @@
     <string name="device_spoofing_accept_change">Accept Change</string>
     <string name="device_spoofing_reset_to_default">Reset to Default</string>
     <string name="device_spoofing_samsung_preset">Samsung</string>
+    <string name="device_spoofing_device_preset">Device preset</string>
+    <string name="device_spoofing_apply_preset">Load preset</string>
+    <string name="device_spoofing_preset_loaded">Preset values loaded. Tap Accept Change to save them.</string>
     <string name="device_spoofing_saved">Device spoofing was updated for this profile</string>
     <string name="device_spoofing_reset">LainBox Virtual default device values were restored</string>
     <string name="device_spoofing_samsung_loaded">Samsung Galaxy S26+ values loaded. Tap Accept Change to save them.</string>

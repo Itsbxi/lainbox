@@ -93,28 +93,102 @@ public final class DeviceSpoofManager {
         );
     }
 
-    public static DeviceSpoofProfile getSamsungPreset(int userId) {
+    // Device presets shown in Device Spoofing. Codes are stable ids;
+    // labels are what the spinner shows, in the same order.
+    public static final String[] DEVICE_PRESET_CODES = {
+            "pixel_10_pro_xl", "pixel_10_pro", "pixel_10", "pixel_10_pro_fold",
+            "pixel_9_pro_xl", "pixel_9_pro", "pixel_9", "pixel_8_pro",
+            "samsung_s26_plus"
+    };
+    public static final String[] DEVICE_PRESET_LABELS = {
+            "Pixel 10 Pro XL", "Pixel 10 Pro", "Pixel 10", "Pixel 10 Pro Fold",
+            "Pixel 9 Pro XL", "Pixel 9 Pro", "Pixel 9", "Pixel 8 Pro",
+            "Samsung Galaxy S26+"
+    };
+
+    private static final class DevicePreset {
+        final String manufacturer, brand, model, device, fingerprint, serial;
+        DevicePreset(String manufacturer, String brand, String model, String device,
+                     String fingerprint, String serial) {
+            this.manufacturer = manufacturer; this.brand = brand; this.model = model;
+            this.device = device; this.fingerprint = fingerprint; this.serial = serial;
+        }
+        static DevicePreset forCode(String code) {
+            if (TextUtils.isEmpty(code)) return null;
+            switch (code) {
+                case "pixel_10_pro_xl":
+                    return new DevicePreset("Google", "google", "Pixel 10 Pro XL", "mustang",
+                            "google/mustang/mustang:16/BD3A.250721.001/13692509:user/release-keys", "5C1AXLZQK4");
+                case "pixel_10_pro":
+                    return new DevicePreset("Google", "google", "Pixel 10 Pro", "blazer",
+                            "google/blazer/blazer:16/BD3A.250721.001/13692509:user/release-keys", "5C1AXLZQK5");
+                case "pixel_10":
+                    return new DevicePreset("Google", "google", "Pixel 10", "frankel",
+                            "google/frankel/frankel:16/BD3A.250721.001/13692509:user/release-keys", "5C1AXLZQK6");
+                case "pixel_10_pro_fold":
+                    return new DevicePreset("Google", "google", "Pixel 10 Pro Fold", "rango",
+                            "google/rango/rango:16/BD3A.250808.001/13769863:user/release-keys", "5C1AXLZQK7");
+                case "pixel_9_pro_xl":
+                    return new DevicePreset("Google", "google", "Pixel 9 Pro XL", "komodo",
+                            "google/komodo/komodo:15/AP3A.240905.015/12271377:user/release-keys", "4C1AXLZQK4");
+                case "pixel_9_pro":
+                    return new DevicePreset("Google", "google", "Pixel 9 Pro", "caiman",
+                            "google/caiman/caiman:15/AP3A.240905.015/12271377:user/release-keys", "4C1AXLZQK5");
+                case "pixel_9":
+                    return new DevicePreset("Google", "google", "Pixel 9", "tokay",
+                            "google/tokay/tokay:15/AP3A.240905.015/12271377:user/release-keys", "4C1AXLZQK6");
+                case "pixel_8_pro":
+                    return new DevicePreset("Google", "google", "Pixel 8 Pro", "husky",
+                            "google/husky/husky:14/UQ1A.231205.015/11084887:user/release-keys", "3C1AXLZQK4");
+                case "samsung_s26_plus":
+                    return new DevicePreset("Samsung", "samsung", "Galaxy S26+", "s26plus",
+                            "samsung/s26plus/s26plus:16/BBX1.260329.001/S26PLUS:user/release-keys", "S26PBBX260329");
+                default:
+                    return null;
+            }
+        }
+    }
+
+    public static DeviceSpoofProfile getDevicePreset(int userId, String code) {
+        DevicePreset preset = DevicePreset.forCode(code);
+        if (preset == null) {
+            return getProfile(userId);
+        }
         DeviceSpoofProfile current = getProfile(userId);
         return new DeviceSpoofProfile(
-                "Samsung",
-                "samsung",
-                "Galaxy S26+",
-                "s26plus",
-                "s26plus",
-                "samsung/s26plus/s26plus:16/BBX1.260329.001/S26PLUS:user/release-keys",
-                "S26PBBX260329",
-                stableAndroidId("bbb_samsung_" + userId),
-                current.simSpoofingEnabled,
-                current.countryPreset,
-                current.simCountryIso,
-                current.networkCountryIso,
-                current.operatorCode,
-                current.carrierName,
-                current.simState,
-                current.imsi,
-                current.iccid,
-                current.phoneNumber
-        );
+                preset.manufacturer, preset.brand, preset.model, preset.device, preset.device,
+                preset.fingerprint, preset.serial,
+                stableAndroidId("bbb_" + code + "_" + userId),
+                current.simSpoofingEnabled, current.countryPreset, current.simCountryIso,
+                current.networkCountryIso, current.operatorCode, current.carrierName,
+                current.simState, current.imsi, current.iccid, current.phoneNumber);
+    }
+
+    /**
+     * Saves a preset exactly as defined (real codename/fingerprint).
+     * Going through saveUserProfile instead would slugify the model
+     * ("Pixel 10 Pro XL" -> "pixel10proxl") and lose mustang etc.
+     */
+    public static boolean saveDevicePreset(int userId, String code) {
+        DevicePreset preset = DevicePreset.forCode(code);
+        if (preset == null) {
+            return false;
+        }
+        DeviceSpoofProfile profile = getDevicePreset(userId, code);
+        return prefs().edit()
+                .putString(KEY_MANUFACTURER + userId, profile.manufacturer)
+                .putString(KEY_BRAND + userId, profile.brand)
+                .putString(KEY_MODEL + userId, profile.model)
+                .putString(KEY_DEVICE + userId, profile.device)
+                .putString(KEY_PRODUCT + userId, profile.product)
+                .putString(KEY_FINGERPRINT + userId, profile.fingerprint)
+                .putString(KEY_SERIAL + userId, profile.serial)
+                .putString(KEY_ANDROID_ID + userId, profile.androidId)
+                .commit();
+    }
+
+    public static DeviceSpoofProfile getSamsungPreset(int userId) {
+        return getDevicePreset(userId, "samsung_s26_plus");
     }
 
     public static boolean saveUserProfile(int userId, String manufacturer, String model, String androidId) {

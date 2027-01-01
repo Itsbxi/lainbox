@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import com.onebitmonochrome.blacksbbox.R
 import com.onebitmonochrome.blacksbbox.databinding.ActivityDeviceSpoofingBinding
 import com.onebitmonochrome.blacksbbox.util.LainSounds
@@ -38,6 +39,10 @@ class DeviceSpoofingActivity : BaseActivity() {
         }
     }
     private var selectedCountryPreset = "us"
+    // Preset loaded into the fields but not saved yet; Accept Change
+    // saves it exactly (codename/fingerprint) only if the fields
+    // still match it, otherwise the edited values save as custom.
+    private var pendingDevicePresetCode: String? = null
     private var suppressSpinnerSfx = false
     private val countryPresetCodes = listOf("us", "gb", "de", "fr", "ca", "au", "jp", "ae", "custom")
     // Must match @array/net_spoofing_timezones; index 0 = real timezone.
@@ -77,6 +82,7 @@ class DeviceSpoofingActivity : BaseActivity() {
 
         OrionChrome.stylePillButton(viewBinding.acceptChangeButton, primaryLime = true)
         OrionChrome.stylePillButton(viewBinding.samsungPresetButton, primaryIndigo = true)
+        OrionChrome.stylePillButton(viewBinding.devicePresetButton, primaryIndigo = true)
         OrionChrome.stylePillButton(viewBinding.resetDefaultsButton)
         OrionChrome.stylePillButton(viewBinding.randomizeImsiButton)
         OrionChrome.stylePillButton(viewBinding.randomizeIccidButton)
@@ -85,6 +91,7 @@ class DeviceSpoofingActivity : BaseActivity() {
     }
 
     private fun bindCurrentProfile() {
+        pendingDevicePresetCode = null
         suppressSpinnerSfx = true
         fillFields(DeviceSpoofManager.getProfile(currentUserID()))
         fillNetworkFields(NetworkSpoofManager.getProfile(currentUserID()))
@@ -314,7 +321,18 @@ class DeviceSpoofingActivity : BaseActivity() {
                 return@setOnClickListener
             }
 
-            if (!DeviceSpoofManager.saveUserProfile(currentUserID(), manufacturer, model, androidId)) {
+            val pendingPreset = pendingDevicePresetCode?.let {
+                DeviceSpoofManager.getDevicePreset(currentUserID(), it)
+            }
+            val deviceSaved = if (pendingPreset != null &&
+                    pendingPreset.manufacturer == manufacturer &&
+                    pendingPreset.model == model &&
+                    pendingPreset.androidId == androidId) {
+                DeviceSpoofManager.saveDevicePreset(currentUserID(), pendingDevicePresetCode)
+            } else {
+                DeviceSpoofManager.saveUserProfile(currentUserID(), manufacturer, model, androidId)
+            }
+            if (!deviceSaved) {
                 LainSounds.play(this, "error")
                 toast(R.string.device_spoofing_save_failed)
                 return@setOnClickListener
@@ -372,7 +390,23 @@ class DeviceSpoofingActivity : BaseActivity() {
             toast(R.string.device_spoofing_reset)
         }
 
+        viewBinding.devicePresetSpinner.adapter = ArrayAdapter(
+                this, android.R.layout.simple_spinner_dropdown_item,
+                DeviceSpoofManager.DEVICE_PRESET_LABELS.toList())
+        viewBinding.devicePresetButton.setOnClickListener {
+            val code = DeviceSpoofManager.DEVICE_PRESET_CODES[
+                    viewBinding.devicePresetSpinner.selectedItemPosition
+                            .coerceIn(0, DeviceSpoofManager.DEVICE_PRESET_CODES.lastIndex)]
+            pendingDevicePresetCode = code
+            suppressSpinnerSfx = true
+            fillFields(DeviceSpoofManager.getDevicePreset(currentUserID(), code))
+            viewBinding.spoofRoot.post { suppressSpinnerSfx = false }
+            LainSounds.play(this, "success")
+            toast(R.string.device_spoofing_preset_loaded)
+        }
+
         viewBinding.samsungPresetButton.setOnClickListener {
+            pendingDevicePresetCode = "samsung_s26_plus"
             suppressSpinnerSfx = true
             fillFields(DeviceSpoofManager.getSamsungPreset(currentUserID()))
             viewBinding.spoofRoot.post { suppressSpinnerSfx = false }

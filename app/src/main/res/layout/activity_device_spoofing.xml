@@ -912,6 +912,27 @@
                         android:text="@string/device_spoofing_accept_change"
                         android:textAllCaps="false" />
 
+                <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:text="@string/device_spoofing_device_preset" />
+
+                <Spinner
+                        android:id="@+id/device_preset_spinner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp" />
+
+                <com.google.android.material.button.MaterialButton
+                        android:id="@+id/device_preset_button"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="@string/device_spoofing_apply_preset"
+                        android:textAllCaps="false" />
+
                 <com.google.android.material.button.MaterialButton
                         android:id="@+id/samsung_preset_button"
                         style="@style/Widget.Material3.Button.TonalButton"
