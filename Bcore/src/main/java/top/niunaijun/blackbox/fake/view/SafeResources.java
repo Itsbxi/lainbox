@@ -1,6 +1,9 @@
 package top.niunaijun.blackbox.fake.view;
 
 import android.content.res.Resources;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
 import android.util.Log;
 
 import java.util.Locale;
@@ -61,6 +64,27 @@ public class SafeResources extends Resources {
             Log.w(TAG, "Missing quantity string resource id=#" + Integer.toHexString(id) + ", returning fallback");
             return fallback;
         }
+    }
+
+    @Override public Drawable getDrawable(int id) throws NotFoundException {
+        try { return super.getDrawable(id); } catch (Throwable t) { return fallbackDrawable(id,t); }
+    }
+    @Override public Drawable getDrawable(int id, Theme theme) throws NotFoundException {
+        try { return super.getDrawable(id, theme); } catch (Throwable t) { return fallbackDrawable(id,t); }
+    }
+    @Override public Drawable getDrawableForDensity(int id, int density) throws NotFoundException {
+        try { return super.getDrawableForDensity(id, density); } catch (Throwable t) { return fallbackDrawable(id,t); }
+    }
+    @Override public Drawable getDrawableForDensity(int id, int density, Theme theme) throws NotFoundException {
+        try { return super.getDrawableForDensity(id, density, theme); } catch (Throwable t) { return fallbackDrawable(id,t); }
+    }
+    private Drawable fallbackDrawable(int id, Throwable t) {
+        // microG/GMS Material switch: animated-vector thumb resolves to a
+        // BitmapDrawable in the sandbox (split/density resource mismatch),
+        // AnimatedVectorDrawable cast crashes inflation. A transparent
+        // fallback keeps the screen alive instead of crash-looping.
+        Log.w(TAG, "Drawable load failed id=#" + Integer.toHexString(id) + ", returning fallback: " + t);
+        return new ColorDrawable(Color.TRANSPARENT);
     }
 
     private static String fallbackText(int id) {

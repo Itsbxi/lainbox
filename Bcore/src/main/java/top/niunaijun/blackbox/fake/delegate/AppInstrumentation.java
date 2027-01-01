@@ -173,7 +173,23 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             return;
         }
 
-        if (appInfo == null || appInfo.labelRes == 0) {
+        if (appInfo == null) {
+            return;
+        }
+        // microG/GMS UI crashes inflating Material switches when a vector
+        // drawable resolves to a bitmap in the sandbox; always give these
+        // packages SafeResources (drawable fallback) before onCreate.
+        String actPkg = activity.getPackageName();
+        if ("com.google.android.gms".equals(actPkg) || "com.android.vending".equals(actPkg)) {
+            try {
+                Resources safeRes = SafeResources.wrap(activity.getResources());
+                forceResourcesOnContextChain(activity, safeRes);
+                Log.w(TAG, "Installed SafeResources for Google package=" + actPkg);
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+        if (appInfo.labelRes == 0) {
             return;
         }
 

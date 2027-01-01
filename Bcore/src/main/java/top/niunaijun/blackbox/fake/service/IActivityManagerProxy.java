@@ -211,13 +211,19 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                     return content;
                 }
 
+                // microG mode: Google authorities belong to the virtual
+                // microG packages, NOT the host's real GMS. Passing them
+                // through made microG's own providers (e.g.
+                // com.google.android.gms.microg.settings) unfindable.
+                boolean microG = false;
+                try { microG = BlackBoxCore.get().isMicroGMode(BActivityThread.getUserId()); } catch (Throwable ignored) {}
                 if (auth.equals("settings")
                         || auth.equals("media")
                         || auth.equals("telephony")
-                        || ((String) auth).contains("com.google.android.gms")
+                        || (!microG && (((String) auth).contains("com.google.android.gms")
                         || ((String) auth).contains("com.android.vending")
                         || ((String) auth).contains("com.google.android.gsf")
-                        || auth.equals("com.google.android.gms.chimera")
+                        || auth.equals("com.google.android.gms.chimera")))
                         || auth.equals("com.huawei.android.launcher.settings")
                         || auth.equals("com.hihonor.android.launcher.settings")) {
                     content = method.invoke(who, args);
@@ -506,7 +512,10 @@ public class IActivityManagerProxy extends ClassInvocationStub {
                 boolean googleAction = compPkg == null && a != null
                         && (a.startsWith("com.android.vending")
                         || a.startsWith("com.google.android.gms"));
-                if (!localComponent && (googleTarget || googleAction)
+                // microG mode: bind to virtual microG, never host Google.
+                boolean microGMode = false;
+                try { microGMode = BlackBoxCore.get().isMicroGMode(BActivityThread.getUserId()); } catch (Throwable ignored) {}
+                if (!localComponent && (googleTarget || googleAction) && !microGMode
                         && BlackBoxCore.get().isInstallGms(BActivityThread.getUserId())) {
                     if (callingPackageIndex >= 0 && callingPackageIndex < args.length
                             && args[callingPackageIndex] instanceof String) {
