@@ -3,7 +3,13 @@ package com.onebitmonochrome.blacksbbox.view.gms
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
+import android.view.ViewGroup
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.Switch
+import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -23,6 +29,11 @@ class MicroGManagerActivity : LoadingActivity() {
     private lateinit var viewModel: GmsViewModel
 
     private lateinit var mAdapter: RVAdapter<GmsBean>
+    private lateinit var microGStatus: TextView
+    private lateinit var microGProgressBar: ProgressBar
+    private lateinit var microGProgressText: TextView
+    private lateinit var microGDownloadButton: Button
+    private lateinit var microGDeleteButton: Button
 
     private val viewBinding: ActivityGmsBinding by inflate()
 
@@ -42,8 +53,79 @@ class MicroGManagerActivity : LoadingActivity() {
             heroSubtitle = viewBinding.heroSubtitle,
             sheetCard = viewBinding.contentCard
         )
+        initDownloadCard()
         initViewModel()
         initRecyclerView()
+    }
+
+    /** Saved microG apps card: download button + progress bar + downloaded status + delete. */
+    private fun initDownloadCard() {
+        val dp = resources.displayMetrics.density
+        fun px(v: Int) = (v * dp).toInt()
+        val card = viewBinding.contentCard
+        val recycler = viewBinding.recyclerView
+        card.removeView(recycler)
+        val column = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(px(18), px(14), px(18), px(10))
+        }
+        microGStatus = TextView(this).apply {
+            text = "microG apps not downloaded"
+            textSize = 15f
+        }
+        microGProgressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0; visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = px(10) }
+        }
+        microGProgressText = TextView(this).apply {
+            visibility = View.GONE; textSize = 13f
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { topMargin = px(10) }
+        }
+        microGDownloadButton = Button(this).apply {
+            text = "Download microG apps"
+            setOnClickListener {
+                LainSounds.play(this@MicroGManagerActivity, "tap")
+                isEnabled = false
+                viewModel.downloadMicroGApps()
+            }
+        }
+        microGDeleteButton = Button(this).apply {
+            text = "Delete downloaded apps"
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                .apply { marginStart = px(8) }
+            setOnClickListener {
+                LainSounds.play(this@MicroGManagerActivity, "delete")
+                val dialog = AlertDialog.Builder(this@MicroGManagerActivity)
+                    .setTitle("Delete microG apps")
+                    .setMessage("Delete the saved microG apps? Enabling microG later will download them again.")
+                    .setPositiveButton(R.string.done) { _, _ -> viewModel.deleteMicroGApps() }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+                OrionChrome.styleAlertDialog(dialog)
+            }
+        }
+        row.addView(microGDownloadButton); row.addView(microGDeleteButton)
+        box.addView(microGStatus); box.addView(microGProgressBar)
+        box.addView(microGProgressText); box.addView(row)
+        column.addView(box)
+        recycler.layoutParams = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+        column.addView(recycler)
+        card.addView(column)
     }
 
     private fun initViewModel() {
@@ -96,6 +178,34 @@ class MicroGManagerActivity : LoadingActivity() {
             }
         }
 
+        viewModel.mMicroGAppsState.observe(this) { state ->
+            if (state != null && state.downloaded) {
+                microGStatus.text = "✅ microG apps are downloaded" +
+                    (state.tag?.let { " ($it)" } ?: "") + " · ${state.sizeMb} MB saved"
+                microGDownloadButton.text = "Re-download microG apps"
+                microGDeleteButton.visibility = View.VISIBLE
+            } else {
+                microGStatus.text = "microG apps not downloaded"
+                microGDownloadButton.text = "Download microG apps"
+                microGDeleteButton.visibility = View.GONE
+            }
+            microGDownloadButton.isEnabled = true
+        }
+        viewModel.mMicroGProgress.observe(this) { progress ->
+            if (progress == null) {
+                microGProgressBar.visibility = View.GONE
+                microGProgressText.visibility = View.GONE
+            } else {
+                microGProgressBar.visibility = View.VISIBLE
+                microGProgressText.visibility = View.VISIBLE
+                microGProgressBar.progress = progress.percent
+                microGProgressText.text = "${progress.label} ${progress.percent}%"
+            }
+        }
+        viewModel.mMicroGDownloadResult.observe(this) { msg ->
+            if (!msg.isNullOrEmpty()) toast(msg)
+        }
+        viewModel.refreshMicroGApps()
         viewModel.getInstalledUser()
     }
 
@@ -122,7 +232,6 @@ class MicroGManagerActivity : LoadingActivity() {
             .setMessage(R.string.enable_microg_hint)
             .setPositiveButton(R.string.done) { _, _ ->
                 LainSounds.play(this, "tap")
-                showLoading()
                 viewModel.installMicroG(userID)
             }
             .setNegativeButton(R.string.cancel) { _, _ ->

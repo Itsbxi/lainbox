@@ -12,6 +12,9 @@ class GmsViewModel(private val mRepo: GmsRepository) : BaseViewModel() {
     val mInstalledLiveData = MutableLiveData<List<GmsBean>>()
 
     val mUpdateInstalledLiveData = MutableLiveData<GmsInstallBean>()
+    val mMicroGProgress = MutableLiveData<GmsRepository.MicroGProgress?>()
+    val mMicroGAppsState = MutableLiveData<GmsRepository.MicroGAppsState>()
+    val mMicroGDownloadResult = MutableLiveData<String?>()
 
     fun getInstalledUser() {
         launchOnUI {
@@ -27,7 +30,33 @@ class GmsViewModel(private val mRepo: GmsRepository) : BaseViewModel() {
 
     fun installMicroG(userID: Int) {
         launchOnUI {
-            mRepo.installMicroG(userID, mUpdateInstalledLiveData)
+            mRepo.installMicroG(userID, mUpdateInstalledLiveData) { mMicroGProgress.postValue(it) }
+            mMicroGProgress.postValue(null)
+            mMicroGAppsState.postValue(mRepo.microGAppsState())
+        }
+    }
+
+    fun refreshMicroGApps() { launchOnUI { mMicroGAppsState.postValue(mRepo.microGAppsState()) } }
+
+    fun downloadMicroGApps() {
+        launchOnUI {
+            try {
+                val tag = mRepo.downloadMicroGApps { mMicroGProgress.postValue(it) }
+                mMicroGDownloadResult.postValue("microG apps are downloaded ($tag)")
+            } catch (t: Throwable) {
+                mMicroGDownloadResult.postValue("microG download failed: ${t.message ?: t}")
+            }
+            mMicroGProgress.postValue(null)
+            mMicroGAppsState.postValue(mRepo.microGAppsState())
+        }
+    }
+
+    fun deleteMicroGApps() {
+        launchOnUI {
+            val ok = mRepo.deleteMicroGApps()
+            mMicroGDownloadResult.postValue(
+                if (ok) "Downloaded microG apps deleted" else "Could not delete microG apps")
+            mMicroGAppsState.postValue(mRepo.microGAppsState())
         }
     }
 

@@ -329,7 +329,7 @@
     <string name="microg_manager">microG</string>
     <string name="jump_microg">Latest official microG core per user space</string>
     <string name="enable_microg">Enable microG</string>
-    <string name="enable_microg_hint">Downloads the latest official microG Services + Companion and installs them in this user space. Apps will see microG as Google Play services. Real Google services in this space will be replaced.</string>
+    <string name="enable_microg_hint">Installs the saved microG Services + Companion in this user space (downloads them first with progress if not saved yet). Apps will see microG as Google Play services. Real Google services in this space will be replaced.</string>
     <string name="disable_microg">Disable microG</string>
     <string name="disable_microg_hint">Remove microG from this user space?</string>
 </resources>

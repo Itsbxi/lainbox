@@ -63,42 +63,84 @@ class GmsRepository {
      * packages. Apps then see microG as Google Play services, with
      * the Google signature spoofed inside the sandbox.
      */
+    // ---- Saved microG apps (downloaded once, kept in filesDir) ----
+    data class MicroGAppsState(val downloaded: Boolean, val tag: String?, val sizeMb: Long)
+    data class MicroGProgress(val percent: Int, val label: String)
+
+    private fun microGDir() = File(BlackBoxCore.getContext().filesDir, "microg").apply { mkdirs() }
+    private fun microGServicesApk() = File(microGDir(), "microg-services.apk")
+    private fun microGCompanionApk() = File(microGDir(), "microg-companion.apk")
+    private fun microGVersionFile() = File(microGDir(), "version.txt")
+
+    fun microGAppsState(): MicroGAppsState {
+        val services = microGServicesApk()
+        val companion = microGCompanionApk()
+        val ok = services.length() > 100_000
+        val tag = if (ok && microGVersionFile().exists())
+            microGVersionFile().readText().trim().ifEmpty { null } else null
+        return MicroGAppsState(ok, tag, (services.length() + companion.length()) / (1024 * 1024))
+    }
+
+    fun deleteMicroGApps(): Boolean {
+        var ok = true
+        listOf(microGServicesApk(), microGCompanionApk(), microGVersionFile(),
+            File(microGDir(), "microg-services.apk.part"),
+            File(microGDir(), "microg-companion.apk.part")).forEach {
+            if (it.exists() && !it.delete()) ok = false
+        }
+        return ok && !microGAppsState().downloaded
+    }
+
+    /** Download latest microG apps and save them, reporting 0-100 progress. Returns tag. */
+    fun downloadMicroGApps(onProgress: (MicroGProgress) -> Unit): String {
+        onProgress(MicroGProgress(0, "Checking latest microG…"))
+        val release = JSONObject(
+            httpGet("https://api.github.com/repos/microg/GmsCore/releases/latest"))
+        val tag = release.optString("tag_name", "latest")
+        val assets = release.getJSONArray("assets")
+        var gmsUrl: String? = null; var gmsSize = 0L
+        var vendingUrl: String? = null; var vendingSize = 0L
+        val gmsName = Regex("""^com\.google\.android\.gms-\d+\.apk$""")
+        val vendingName = Regex("""^com\.android\.vending-\d+\.apk$""")
+        for (i in 0 until assets.length()) {
+            val asset = assets.getJSONObject(i)
+            when {
+                gmsName.matches(asset.optString("name")) -> {
+                    gmsUrl = asset.optString("browser_download_url"); gmsSize = asset.optLong("size") }
+                vendingName.matches(asset.optString("name")) -> {
+                    vendingUrl = asset.optString("browser_download_url"); vendingSize = asset.optLong("size") }
+            }
+        }
+        val gms = gmsUrl ?: throw IllegalStateException("microG Services APK not found in release $tag")
+        val total = (gmsSize + vendingSize).coerceAtLeast(1)
+        var done = 0L
+        fun report(label: String) =
+            onProgress(MicroGProgress(((done * 100) / total).toInt().coerceIn(0, 100), label))
+        download(gms, microGServicesApk(), gmsSize) { bytes -> done = bytes; report("Downloading microG Services…") }
+        vendingUrl?.let { url ->
+            download(url, microGCompanionApk(), vendingSize) { bytes ->
+                done = gmsSize + bytes; report("Downloading microG Companion…") }
+        } ?: microGCompanionApk().delete()
+        microGVersionFile().writeText(tag)
+        onProgress(MicroGProgress(100, "microG apps are downloaded"))
+        return tag
+    }
+
     fun installMicroG(
         userID: Int,
-        mUpdateInstalledLiveData: MutableLiveData<GmsInstallBean>
+        mUpdateInstalledLiveData: MutableLiveData<GmsInstallBean>,
+        onProgress: (MicroGProgress) -> Unit = {}
     ) {
         var success = false
         var message: String
         try {
-            val release = JSONObject(
-                httpGet("https://api.github.com/repos/microg/GmsCore/releases/latest")
-            )
-            val tag = release.optString("tag_name", "latest")
-            val assets = release.getJSONArray("assets")
-            var gmsUrl: String? = null
-            var vendingUrl: String? = null
-            val gmsName = Regex("""^com\.google\.android\.gms-\d+\.apk$""")
-            val vendingName = Regex("""^com\.android\.vending-\d+\.apk$""")
-            for (i in 0 until assets.length()) {
-                val asset = assets.getJSONObject(i)
-                val name = asset.optString("name")
-                when {
-                    gmsName.matches(name) ->
-                        gmsUrl = asset.optString("browser_download_url")
-                    vendingName.matches(name) ->
-                        vendingUrl = asset.optString("browser_download_url")
-                }
-            }
-            val gms = gmsUrl ?: throw IllegalStateException(
-                "microG Services APK not found in release $tag")
-            val dir = File(BlackBoxCore.getContext().cacheDir, "microg")
-            dir.mkdirs()
-            val gmsApk = File(dir, "microg-services.apk")
-            download(gms, gmsApk)
-            val vendingApk = vendingUrl?.let {
-                File(dir, "microg-companion.apk").also { f -> download(it, f) }
-            }
-            val result = BlackBoxCore.get().installMicroG(userID, gmsApk, vendingApk)
+            // Use saved apps; download (with progress) only if not saved yet.
+            val tag = if (microGAppsState().downloaded) {
+                microGAppsState().tag ?: "saved"
+            } else downloadMicroGApps(onProgress)
+            onProgress(MicroGProgress(100, "Installing microG…"))
+            val vendingApk = microGCompanionApk().takeIf { it.length() > 100_000 }
+            val result = BlackBoxCore.get().installMicroG(userID, microGServicesApk(), vendingApk)
             success = result.success
             message = if (success) {
                 getString(R.string.microg_install_success, tag) +
@@ -129,7 +171,8 @@ class GmsRepository {
         return conn.inputStream.bufferedReader().use { it.readText() }
     }
 
-    private fun download(url: String, dest: File) {
+    private fun download(url: String, dest: File, expectedSize: Long = 0,
+                         onBytes: (Long) -> Unit = {}) {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.setRequestProperty("User-Agent", "LainBoxVirtual")
         conn.connectTimeout = 15000
@@ -138,12 +181,22 @@ class GmsRepository {
         if (conn.responseCode !in 200..299) {
             throw IllegalStateException("Download HTTP ${conn.responseCode}")
         }
+        val part = File(dest.parentFile, dest.name + ".part")
         conn.inputStream.use { input ->
-            dest.outputStream().use { input.copyTo(it) }
+            part.outputStream().use { out ->
+                val buf = ByteArray(64 * 1024); var copied = 0L
+                while (true) {
+                    val n = input.read(buf); if (n < 0) break
+                    out.write(buf, 0, n); copied += n; onBytes(copied)
+                }
+            }
         }
-        if (dest.length() < 100_000) {
+        if (part.length() < 100_000) {
+            part.delete()
             throw IllegalStateException("Downloaded file too small: ${dest.name}")
         }
+        if (dest.exists()) dest.delete()
+        if (!part.renameTo(dest)) { part.copyTo(dest, overwrite = true); part.delete() }
     }
 
     fun uninstallGms(
