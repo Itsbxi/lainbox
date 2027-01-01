@@ -5,6 +5,7 @@ import android.content.Context;
 import black.android.os.BRIPowerManagerStub;
 import black.android.os.BRServiceManager;
 import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
+import top.niunaijun.blackbox.fake.service.base.PkgMethodProxy;
 import top.niunaijun.blackbox.fake.service.base.ValueMethodProxy;
 
 
@@ -36,5 +37,10 @@ public class IPowerManagerProxy extends BinderInvocationStub {
         addMethodHook(new ValueMethodProxy("releaseWakeLock", 0));
         addMethodHook(new ValueMethodProxy("updateWakeLockWorkSource", 0));
         addMethodHook(new ValueMethodProxy("isWakeLockLevelSupported", true));
+        // Battery-optimization exemption is held by the host package, not the
+        // guest's virtual package. Rewrite the guest package argument to the
+        // host so clones see "granted" once LainBox itself is exempt (the
+        // request intent is likewise rewritten to the host package).
+        addMethodHook(new PkgMethodProxy("isIgnoringBatteryOptimizations"));
     }
 }
