@@ -966,6 +966,30 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
             int uid = (Integer) args[0];
+            // microG mode: every guest shares the host UID, so the host
+            // UID maps to all virtual packages of this user space.
+            // microG's broker check (getAndCheckPackage) then finds the
+            // suggested calling package in the list instead of seeing
+            // only the host package and rejecting sign-in with
+            // "UID is not related to packageName (seems to be host)".
+            if (microGMode() && uid == BlackBoxCore.getHostUid()) {
+                try {
+                    List<PackageInfo> installed = BlackBoxCore.getBPackageManager()
+                            .getInstalledPackages(0, BlackBoxCore.getUserId());
+                    if (installed != null && !installed.isEmpty()) {
+                        List<String> pkgs = new ArrayList<>();
+                        for (PackageInfo pi : installed) {
+                            if (pi != null && pi.packageName != null) pkgs.add(pi.packageName);
+                        }
+                        if (!pkgs.isEmpty()) {
+                            Slog.d(TAG, "GetPackagesForUid microG host uid -> " + pkgs);
+                            return pkgs.toArray(new String[0]);
+                        }
+                    }
+                } catch (Throwable t) {
+                    Slog.w(TAG, "GetPackagesForUid microG failed", t);
+                }
+            }
             if (uid == BlackBoxCore.getHostUid()) {
                 args[0] = BActivityThread.getBUid();
                 uid = (int) args[0];

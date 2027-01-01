@@ -175,7 +175,16 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
         for (ActivityManager.RunningAppProcessInfo runningProcess : runningAppProcesses) {
             runningProcessMap.put(runningProcess.pid, runningProcess);
         }
-        List<ProcessRecord> packageProcessAsUser = BProcessManagerService.get().getPackageProcessAsUser(callerPackage, userId);
+        // Google/microG callers validate the calling app by pid, so they
+        // need every virtual process of this user space; other guests
+        // keep seeing only their own processes.
+        boolean googleCaller = callerPackage != null
+                && (callerPackage.equals("com.google.android.gms")
+                || callerPackage.equals("com.google.android.gsf")
+                || callerPackage.equals("com.android.vending"));
+        List<ProcessRecord> packageProcessAsUser = googleCaller
+                ? BProcessManagerService.get().getAllProcessAsUser(userId)
+                : BProcessManagerService.get().getPackageProcessAsUser(callerPackage, userId);
 
         RunningAppProcessInfo appProcessInfo = new RunningAppProcessInfo();
         for (ProcessRecord processRecord : packageProcessAsUser) {
@@ -187,6 +196,7 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
                 // (plugin-32 fork).
                 runningAppProcessInfo.pkgList =
                         new String[]{processRecord.getPackageName()};
+                runningAppProcessInfo.uid = processRecord.buid;
                 appProcessInfo.mAppProcessInfoList.add(runningAppProcessInfo);
             }
         }

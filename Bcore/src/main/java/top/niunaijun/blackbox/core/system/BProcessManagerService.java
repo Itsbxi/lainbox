@@ -260,6 +260,21 @@ public class BProcessManagerService implements ISystemService {
         }
     }
 
+    /** All virtual processes of one user space, every package. microG's
+     *  broker identifies its caller by pid (PackageUtils.packageFromProcessId),
+     *  so it must see the calling app's process, not only its own. */
+    public List<ProcessRecord> getAllProcessAsUser(int userId) {
+        synchronized (mProcessMap) {
+            List<ProcessRecord> all = new ArrayList<>();
+            for (Map<String, ProcessRecord> process : mProcessMap.values()) {
+                for (ProcessRecord record : process.values()) {
+                    if (record.userId == userId) all.add(record);
+                }
+            }
+            return all;
+        }
+    }
+
     public int getBUidByPidOrPackageName(int pid, String packageName) {
         ProcessRecord callingProcess = findProcessByPid(pid);
         if (callingProcess == null) {
