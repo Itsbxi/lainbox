@@ -641,36 +641,33 @@ public class BActivityThread extends IBActivityThread.Stub {
             
             try {
                 application = BRLoadedApk.get(loadedApk).makeApplication(false, null);
-            } catch (Exception makeAppException) {
+            } catch (Throwable makeAppException) {
                 Slog.e(TAG, "Failed to makeApplication, trying fallback approach", makeAppException);
                 application = null;
             }
-            
-            
+
+
             if (application == null) {
                 Slog.w(TAG, "makeApplication returned null, attempting fallback creation");
-                
-                
+
+
                 try {
                     application = BRLoadedApk.get(loadedApk).makeApplication(true, null);
-                } catch (Exception e) {
+                } catch (Throwable e) {
                     Slog.e(TAG, "Fallback makeApplication also failed", e);
                 }
-                
-                
+
+
                 if (application == null) {
-                    Slog.w(TAG, "Creating minimal application context as fallback");
-                    try {
-                        
-                        application = (Application) packageContext;
-                        if (application == null) {
-                            Slog.e(TAG, "Even package context is null, this is critical");
-                            throw new RuntimeException("Unable to create application context");
-                        }
-                    } catch (Exception contextException) {
-                        Slog.e(TAG, "Failed to create fallback application context", contextException);
-                        throw new RuntimeException("Unable to makeApplication - all fallback attempts failed", contextException);
-                    }
+                    // packageContext is a ContextImpl, never an
+                    // Application: casting it crashed GMS
+                    // (com.google.android.gms.ui) in a loop.
+                    // Instantiate the guest Application class
+                    // directly, or a plain Application, and
+                    // attach the package context to it.
+                    Slog.w(TAG, "Creating fallback Application for " + packageName);
+                    application = createFallbackApplication(
+                            loadedApk, applicationInfo, packageContext, packageName);
                 }
             }
             
@@ -752,6 +749,57 @@ public class BActivityThread extends IBActivityThread.Stub {
             Slog.e(TAG, "Critical error in handleBindApplication", e);
             throw new RuntimeException("Unable to makeApplication", e);
         }
+    }
+
+    private static Application createFallbackApplication(
+            Object loadedApk, ApplicationInfo applicationInfo,
+            Context packageContext, String packageName) {
+        Application application = null;
+        if (applicationInfo != null && applicationInfo.className != null) {
+            try {
+                ClassLoader guestCl = BRLoadedApk.get(loadedApk).getClassLoader();
+                Object factory = null;
+                try {
+                    java.lang.reflect.Method getAppFactory = loadedApk.getClass()
+                            .getDeclaredMethod("getAppFactory");
+                    getAppFactory.setAccessible(true);
+                    factory = getAppFactory.invoke(loadedApk);
+                } catch (Throwable ignored) {
+                }
+                if (factory instanceof android.app.AppComponentFactory) {
+                    application = ((android.app.AppComponentFactory) factory)
+                            .instantiateApplication(guestCl, applicationInfo.className);
+                }
+                if (application == null) {
+                    application = (Application) Class.forName(
+                            applicationInfo.className, true, guestCl).newInstance();
+                }
+            } catch (Throwable t) {
+                Slog.w(TAG, "Fallback guest Application instantiate failed for "
+                        + packageName + ": " + t);
+                application = null;
+            }
+        }
+        if (application == null) {
+            application = new Application();
+        }
+        try {
+            java.lang.reflect.Method attach = Application.class
+                    .getDeclaredMethod("attach", Context.class);
+            attach.setAccessible(true);
+            attach.invoke(application, packageContext);
+        } catch (Throwable t) {
+            Slog.w(TAG, "Fallback Application attach failed for "
+                    + packageName + ": " + t);
+        }
+        try {
+            top.niunaijun.blackbox.utils.Reflector.with(loadedApk)
+                    .field("mApplication").set(application);
+        } catch (Throwable ignored) {
+        }
+        Slog.d(TAG, "Fallback Application created pkg=" + packageName
+                + " actual=" + application.getClass().getName());
+        return application;
     }
 
     private static void ensureApacheLegacyOnSharedLibraryPath(ApplicationInfo info) {
