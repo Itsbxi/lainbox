@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.content.pm.ProviderInfo;
 import android.content.pm.ResolveInfo;
 import android.content.pm.ServiceInfo;
@@ -26,6 +27,7 @@ import top.niunaijun.blackbox.core.system.pm.IBPackageManagerService;
 import top.niunaijun.blackbox.entity.pm.InstallOption;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 import top.niunaijun.blackbox.entity.pm.InstalledPackage;
+import top.niunaijun.blackbox.utils.compat.BuildCompat;
 import top.niunaijun.blackbox.utils.TransactionThrottler;
 
 
@@ -121,6 +123,24 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
                     userId);
         }
         if (ris == null || ris.size() <= 0) {
+            // Android 17 (SDK 37): the virtual component resolver
+            // returns no MAIN/LAUNCHER activity for some guests
+            // (Brave/Vivaldi on motorola edge 60 fusion), so
+            // launchApk returned false and the UI only showed
+            // "Launched Failed" with no crash in the log. Fall
+            // back to the real package's launch component, then
+            // to the virtual package's own activity list, instead
+            // of giving up. BuildCompat decides per device:
+            // only versions that need it take this path, older
+            // Android keeps the exact previous behaviour.
+            if (BuildCompat.needsLaunchIntentFallback()) {
+                Intent fallback = createAdaptiveLaunchFallback(packageName, userId);
+                if (fallback != null) {
+                    return fallback;
+                }
+            }
+            Log.w(TAG, "No launch activity resolved for " + packageName
+                    + " userId=" + userId + " on " + BuildCompat.describe());
             return null;
         }
         Intent intent = new Intent(intentToResolve);
@@ -131,6 +151,114 @@ public class BPackageManager extends BlackManager<IBPackageManagerService> {
     }
     
     
+    private Intent createAdaptiveLaunchFallback(String packageName, int userId) {
+        // 1) Real installed package knows its exact launcher
+        //    component (clones are normally made from it).
+        try {
+            PackageManager hostPm = BlackBoxCore.getContext().getPackageManager();
+            Intent hostIntent = hostPm.getLaunchIntentForPackage(packageName);
+            if (hostIntent == null) {
+                Intent query = new Intent(Intent.ACTION_MAIN);
+                query.addCategory(Intent.CATEGORY_LAUNCHER);
+                query.setPackage(packageName);
+                List<ResolveInfo> hostRis = hostPm.queryIntentActivities(
+                        query, PackageManager.MATCH_ALL);
+                if (hostRis != null && !hostRis.isEmpty()
+                        && hostRis.get(0).activityInfo != null) {
+                    hostIntent = new Intent(query);
+                    hostIntent.setClassName(
+                            hostRis.get(0).activityInfo.packageName,
+                            hostRis.get(0).activityInfo.name);
+                }
+            }
+            if (hostIntent != null && hostIntent.getComponent() != null) {
+                String className = hostIntent.getComponent().getClassName();
+                // Launcher may be an activity-alias; the virtual
+                // side instantiates the real class, so resolve
+                // alias -> targetActivity when present.
+                try {
+                    PackageInfo hostInfo = hostPm.getPackageInfo(
+                            packageName, PackageManager.GET_ACTIVITIES);
+                    if (hostInfo != null && hostInfo.activities != null) {
+                        for (ActivityInfo ai : hostInfo.activities) {
+                            if (ai != null && className.equals(ai.name)
+                                    && ai.targetActivity != null
+                                    && !ai.targetActivity.isEmpty()) {
+                                className = ai.targetActivity;
+                                if (className.startsWith(".")) {
+                                    className = packageName + className;
+                                } else if (className.indexOf('.') < 0) {
+                                    className = packageName + "." + className;
+                                }
+                                break;
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
+                }
+                Intent intent = new Intent(Intent.ACTION_MAIN);
+                intent.addCategory(Intent.CATEGORY_LAUNCHER);
+                intent.setClassName(packageName, className);
+                intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                Log.w(TAG, "Adaptive launch fallback (host) for "
+                        + packageName + " -> " + className);
+                return intent;
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Adaptive host launch fallback failed for "
+                    + packageName, e);
+        }
+
+        // 2) Clone imported from an APK file (no real package):
+        //    pick from the virtual package's own activities.
+        try {
+            PackageInfo info = getPackageInfo(
+                    packageName, PackageManager.GET_ACTIVITIES, userId);
+            if (info != null && info.activities != null) {
+                ActivityInfo best = null;
+                int bestScore = -1;
+                for (ActivityInfo ai : info.activities) {
+                    if (ai == null || ai.name == null) {
+                        continue;
+                    }
+                    int score = 0;
+                    if (ai.exported) {
+                        score += 4;
+                    }
+                    if (ai.enabled) {
+                        score += 2;
+                    }
+                    String name = ai.name;
+                    if (name.endsWith("MainActivity")
+                            || name.endsWith(".Main")
+                            || name.contains("Launcher")
+                            || name.contains("ChromeTabbedActivity")
+                            || name.contains("BraveActivity")
+                            || name.contains("VivaldiActivity")) {
+                        score += 8;
+                    }
+                    if (score > bestScore) {
+                        bestScore = score;
+                        best = ai;
+                    }
+                }
+                if (best != null && bestScore >= 6) {
+                    Intent intent = new Intent(Intent.ACTION_MAIN);
+                    intent.addCategory(Intent.CATEGORY_LAUNCHER);
+                    intent.setClassName(packageName, best.name);
+                    intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    Log.w(TAG, "Adaptive launch fallback (virtual) for "
+                            + packageName + " -> " + best.name);
+                    return intent;
+                }
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Adaptive virtual launch fallback failed for "
+                    + packageName, e);
+        }
+        return null;
+    }
+
     private Intent createFallbackLaunchIntent(String packageName) {
         try {
             

@@ -15,6 +15,7 @@ import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.device.NetworkSpoofManager;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
+import top.niunaijun.blackbox.utils.compat.BuildCompat;
 import top.niunaijun.blackbox.utils.MethodParameterUtils;
 
 
@@ -45,13 +46,21 @@ public class IWifiManagerProxy extends BinderInvocationStub {
         
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            // Android 17 validates the package argument belongs to the calling UID;
-            // the guest package does not, so present the host package instead.
+            // Adaptive per Android version: on versions with strict
+            // package/UID checks (Android 17+) the guest package is
+            // rejected, so present the host package; rewriting is
+            // harmless on older versions too. Either way the check
+            // must never crash guest startup, hence the fake info.
             MethodParameterUtils.replaceAllAppPkg(args);
             WifiInfo wifiInfo;
             try {
                 wifiInfo = (WifiInfo) method.invoke(who, args);
             } catch (Throwable t) {
+                if (BuildCompat.hasStrictPackageUidChecks()) {
+                    Log.w(TAG, "getConnectionInfo rejected on "
+                            + BuildCompat.describe()
+                            + ", returning fake WifiInfo", t);
+                }
                 wifiInfo = fakeWifiInfo();
             }
             if (wifiInfo == null) {

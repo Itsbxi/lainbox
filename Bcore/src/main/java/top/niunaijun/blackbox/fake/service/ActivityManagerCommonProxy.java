@@ -204,15 +204,19 @@ public class ActivityManagerCommonProxy {
             return 0;
         }
 
-        // Android 17 intent-redirect hardening rejects intents unparceled from
-        // extras/pending records without a creator token. Retry once with a
-        // freshly built intent (created by this process) instead of crashing.
+        // Adaptive per Android version: on versions with
+        // intent-redirect hardening (Android 17+) intents
+        // unparceled from extras/pending records without a creator
+        // token are rejected, so retry once with a freshly built
+        // intent (created by this process) instead of crashing.
+        // Older versions keep the exact previous behaviour.
         private Object invokeStartActivitySafely(Object who, Method method, Object[] args) throws Throwable {
             try {
                 return method.invoke(who, args);
             } catch (java.lang.reflect.InvocationTargetException e) {
                 Throwable cause = e.getCause();
-                if (!(cause instanceof SecurityException)
+                if (!BuildCompat.hasIntentRedirectHardening()
+                        || !(cause instanceof SecurityException)
                         || cause.getMessage() == null
                         || !cause.getMessage().contains("IntentRedirect")) {
                     throw e;
@@ -227,7 +231,8 @@ public class ActivityManagerCommonProxy {
                         retryArgs[i] = freshIntent(original);
                     }
                 }
-                Slog.w(TAG, "IntentRedirect hardening: retrying with fresh intent " + original);
+                Slog.w(TAG, "IntentRedirect hardening on " + BuildCompat.describe()
+                        + ": retrying with fresh intent " + original);
                 return method.invoke(who, retryArgs);
             }
         }

@@ -25,6 +25,138 @@ public class BuildCompat {
         return Build.VERSION.SDK_INT >= 34 || (Build.VERSION.SDK_INT >= 33 && Build.VERSION.PREVIEW_SDK_INT == 1);
     }
 
+    // ---- Android version detection + adaptive paths ----
+    //
+    // The app detects the Android version it is running on here,
+    // in one place, and each subsystem asks in plain terms which
+    // path it needs (needsLaunchIntentFallback(),
+    // hasStrictPackageUidChecks(), ...) instead of scattering raw
+    // SDK_INT magic numbers. When a future Android release changes
+    // behaviour again, the threshold moves here only.
+    //
+    // Profiles: LEGACY = Android 11 and older (SDK <= 30),
+    // MODERN = Android 12-16 (SDK 31-36), STRICT = Android 17+
+    // (SDK >= 37), where the system validates things it used to
+    // let through and the adaptive fallbacks switch on.
+
+    public enum Profile {
+        LEGACY,
+        MODERN,
+        STRICT
+    }
+
+    public static final int SDK_ANDROID_12 = 31;
+    public static final int SDK_ANDROID_13 = 33;
+    public static final int SDK_ANDROID_14 = 34;
+    public static final int SDK_ANDROID_15 = 35;
+    public static final int SDK_ANDROID_16 = 36;
+    public static final int SDK_ANDROID_17 = 37;
+
+    /** Raw SDK level of the device, e.g. 37 on Android 17. */
+    public static int sdk() {
+        return Build.VERSION.SDK_INT;
+    }
+
+    public static boolean isAtLeast(int sdkLevel) {
+        return sdk() >= sdkLevel
+                || (sdk() == sdkLevel - 1 && getPreviewSDKInt() == 1);
+    }
+
+    /** Android 15 (SDK 35) or newer. */
+    public static boolean isV() {
+        return isAtLeast(SDK_ANDROID_15);
+    }
+
+    /** Android 16 (SDK 36) or newer. */
+    public static boolean isAndroid16() {
+        return isAtLeast(SDK_ANDROID_16);
+    }
+
+    /** Android 17 (SDK 37) or newer. */
+    public static boolean isAndroid17() {
+        return isAtLeast(SDK_ANDROID_17);
+    }
+
+    /** Which behaviour profile this device needs. */
+    public static Profile profile() {
+        if (isAndroid17()) {
+            return Profile.STRICT;
+        }
+        if (isAtLeast(SDK_ANDROID_12)) {
+            return Profile.MODERN;
+        }
+        return Profile.LEGACY;
+    }
+
+    /**
+     * Human-readable version for logs, e.g. "Android 17 (SDK 37,
+     * profile STRICT)", so a send-logs archive shows exactly
+     * which path the app took on that phone.
+     */
+    public static String describe() {
+        return "Android " + releaseName()
+                + " (SDK " + sdk() + ", profile " + profile() + ")";
+    }
+
+    private static String releaseName() {
+        switch (sdk()) {
+            case 29:
+                return "10";
+            case 30:
+                return "11";
+            case 31:
+            case 32:
+                return "12";
+            case SDK_ANDROID_13:
+                return "13";
+            case SDK_ANDROID_14:
+                return "14";
+            case SDK_ANDROID_15:
+                return "15";
+            case SDK_ANDROID_16:
+                return "16";
+            case SDK_ANDROID_17:
+                return "17";
+            default:
+                String release = Build.VERSION.RELEASE;
+                return release != null && !release.isEmpty()
+                        ? release : "unknown";
+        }
+    }
+
+    /**
+     * Android 17: the virtual component resolver can return no
+     * MAIN/LAUNCHER activity for some guests (Brave/Vivaldi on a
+     * motorola edge 60 fusion), so launching must fall back to
+     * the real package's launch component / the virtual activity
+     * list instead of failing with "Launched Failed".
+     */
+    public static boolean needsLaunchIntentFallback() {
+        return isAndroid17();
+    }
+
+    /**
+     * Android 17: system services validate that a package
+     * argument belongs to the calling UID (Wi-Fi
+     * getConnectionInfo threw "Package com.expressvpn.vpn does
+     * not belong to 10958" and crash-looped the guest). Callers
+     * present the host package and never let that check crash
+     * guest startup.
+     */
+    public static boolean hasStrictPackageUidChecks() {
+        return isAndroid17();
+    }
+
+    /**
+     * Android 17: intent-redirect hardening rejects a
+     * re-dispatched intent with no creator token (market:// VIEW
+     * to Play Store crashed ProxyPendingActivity). Callers retry
+     * once with a freshly built intent instead of propagating.
+     */
+    public static boolean hasIntentRedirectHardening() {
+        return isAndroid17();
+    }
+
 
     public static boolean isTiramisu() {
         return Build.VERSION.SDK_INT >= 33 || (Build.VERSION.SDK_INT >= 32 && Build.VERSION.PREVIEW_SDK_INT == 1);
