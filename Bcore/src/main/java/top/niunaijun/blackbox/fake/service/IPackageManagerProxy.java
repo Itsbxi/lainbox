@@ -487,8 +487,10 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                 }
                 if (virtual != null) {
                     if (shouldAttachSigningInfo(flags)) {
-                        PackageInfo real = tryGetRealHostPackageInfo(who, method, args);
-                        if (real != null) attachSigningInfo(virtual, real);
+                        // Always Google's embedded public certificate
+                        // (plugin-32 fork), never only the host's: this
+                        // must keep working with no real GMS on phone.
+                        attachGoogleSignature(virtual);
                     }
                     if (virtual.applicationInfo != null) {
                         virtual.applicationInfo.flags |=
@@ -574,6 +576,23 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             } catch (Throwable ignored) {
             }
             return null;
+        }
+
+        private void attachGoogleSignature(PackageInfo target) {
+            try {
+                android.content.pm.Signature sig = new android.content.pm.Signature(
+                        GmsCore.GOOGLE_SIGNATURE_HEX);
+                target.signatures = new android.content.pm.Signature[]{sig};
+                try {
+                    java.lang.reflect.Constructor<?> c = android.content.pm.SigningInfo.class
+                            .getDeclaredConstructor(android.content.pm.Signature[].class);
+                    c.setAccessible(true);
+                    target.signingInfo = (android.content.pm.SigningInfo) c.newInstance(
+                            (Object) new android.content.pm.Signature[]{sig});
+                } catch (Throwable ignored) {
+                }
+            } catch (Throwable ignored) {
+            }
         }
 
         private void attachSigningInfo(PackageInfo target, PackageInfo source) {

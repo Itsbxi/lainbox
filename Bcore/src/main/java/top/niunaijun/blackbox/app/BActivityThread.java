@@ -424,6 +424,26 @@ public class BActivityThread extends IBActivityThread.Stub {
         
         BRLoadedApk.get(loadedApk)._set_mApplicationInfo(applicationInfo);
 
+        // createPackageContext resolves by package name; when the guest
+        // also exists on the phone (microG com.google.android.gms vs
+        // real GMS) the LoadedApk comes from the HOST app and cached
+        // Resources/Assets belong to the host APK, so guest theme and
+        // drawable ids resolve against real GMS (plugin-32 fork).
+        // Drop cached resources/assets for microG packages so they are
+        // recreated from the guest ApplicationInfo installed above.
+        if (top.niunaijun.blackbox.core.GmsCore.isMicroGPackage(packageName)) {
+            try {
+                top.niunaijun.blackbox.utils.Reflector.with(loadedApk)
+                        .field("mResources").set(null);
+            } catch (Throwable ignored) {
+            }
+            try {
+                top.niunaijun.blackbox.utils.Reflector.with(loadedApk)
+                        .field("mAssets").set(null);
+            } catch (Throwable ignored) {
+            }
+        }
+
         try {
             top.niunaijun.blackbox.utils.Reflector.with(loadedApk).field("mClassLoader").set(null);
             // Factory may have been created during createPackageContext

@@ -1363,6 +1363,10 @@ public class BlackBoxCore extends ClientConfiguration {
         return GmsCore.installMicroG(userId, gmsApk, vendingApk);
     }
 
+    public InstallResult installMicroG(int userId, File gmsApk, File vendingApk, File gsfApk) {
+        return GmsCore.installMicroG(userId, gmsApk, vendingApk, gsfApk);
+    }
+
     public boolean uninstallGms(int userId) {
         GmsCore.uninstallGApps(userId);
         return !GmsCore.isInstalledGoogleService(userId);

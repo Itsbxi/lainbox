@@ -125,10 +125,98 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
         forceActivityContextPackage(activity);
         ensureActivityResourceContext(activity);
         ActivityCompat.fix(activity);
-        if (info.theme != 0) {
-            activity.getTheme().applyStyle(info.theme, true);
+        int themeId = info.theme;
+        if (themeId == 0 && info.applicationInfo != null) {
+            // Activities inheriting the application theme (microG
+            // settings) arrive with theme 0; without this the stub
+            // theme stays and AppCompat crashes (plugin-32 fork).
+            themeId = info.applicationInfo.theme;
+        }
+        if (top.niunaijun.blackbox.core.GmsCore.isMicroGPackage(activity.getPackageName())) {
+            layerGuestResources(activity, info);
+        }
+        if (themeId != 0) {
+            setFieldIfPresent(activity, "mTheme", null);
+            setFieldIfPresent(activity, "mThemeResourceId", 0);
+            try { activity.setTheme(themeId); } catch (Throwable ignored) {}
+            try { activity.getTheme().applyStyle(themeId, true); } catch (Throwable ignored) {}
+            if (isAppCompatActivity(activity)) {
+                try {
+                    int appCompatId = activity.getResources().getIdentifier(
+                            "Theme.AppCompat", "style", activity.getPackageName());
+                    if (appCompatId != 0) {
+                        activity.getTheme().applyStyle(appCompatId, false);
+                        Context ctx = activity.getBaseContext();
+                        int deep = 0;
+                        while (ctx instanceof ContextWrapper && deep++ < 12) {
+                            try {
+                                ctx.setTheme(appCompatId);
+                                ctx.getTheme().applyStyle(themeId, false);
+                            } catch (Throwable ignored) {}
+                            Context next = ((ContextWrapper) ctx).getBaseContext();
+                            if (next == ctx) break;
+                            ctx = next;
+                        }
+                        try { activity.getApplication().setTheme(appCompatId); }
+                        catch (Throwable ignored) {}
+                    }
+                    Log.d(TAG, "appcompat layered id=" + appCompatId);
+                } catch (Throwable t) {
+                    Log.w(TAG, "appcompat layer failed", t);
+                }
+            }
         }
         ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
+    }
+
+    private boolean isAppCompatActivity(Activity activity) {
+        Class<?> clazz = activity.getClass();
+        while (clazz != null) {
+            if ("androidx.appcompat.app.AppCompatActivity".equals(clazz.getName())) {
+                return true;
+            }
+            clazz = clazz.getSuperclass();
+        }
+        return false;
+    }
+
+    /** Layer the guest APK's own resources over the activity resources
+     *  (plugin-32 fork). createPackageContext cannot be used for microG
+     *  packages: they also exist on the phone, so it returns the HOST
+     *  app's resources and guest theme/drawable ids resolve against
+     *  real GMS. ResourcesLoader layers the guest APK properly, then
+     *  SafeResources keeps the drawable fallback on top. */
+    private void layerGuestResources(Activity activity, ActivityInfo info) {
+        try {
+            String sourceDir = info.applicationInfo != null
+                    ? info.applicationInfo.sourceDir : null;
+            if (sourceDir == null || Build.VERSION.SDK_INT < 30) return;
+            android.content.res.loader.ResourcesLoader loader =
+                    new android.content.res.loader.ResourcesLoader();
+            loader.addProvider(android.content.res.loader.ResourcesProvider
+                    .loadFromApk(android.os.ParcelFileDescriptor.open(
+                            new java.io.File(sourceDir),
+                            android.os.ParcelFileDescriptor.MODE_READ_ONLY)));
+            if (info.applicationInfo.splitSourceDirs != null) {
+                for (String split : info.applicationInfo.splitSourceDirs) {
+                    loader.addProvider(android.content.res.loader.ResourcesProvider
+                            .loadFromApk(android.os.ParcelFileDescriptor.open(
+                                    new java.io.File(split),
+                                    android.os.ParcelFileDescriptor.MODE_READ_ONLY)));
+                }
+            }
+            Resources layered = new Resources(
+                    activity.getResources().getAssets(),
+                    activity.getResources().getDisplayMetrics(),
+                    activity.getResources().getConfiguration());
+            layered.addLoaders(loader);
+            forceResourcesOnContextChain(activity,
+                    SafeResources.wrap(layered));
+            Log.w(TAG, "Layered guest resources for microG package="
+                    + activity.getPackageName());
+        } catch (Throwable t) {
+            Log.w(TAG, "guest resources failed", t);
+        }
     }
 
     private void forceActivityContextPackage(Activity activity) {

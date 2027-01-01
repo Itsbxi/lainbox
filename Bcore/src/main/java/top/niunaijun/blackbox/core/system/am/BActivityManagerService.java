@@ -182,6 +182,11 @@ public class BActivityManagerService extends IBActivityManagerService.Stub imple
             ActivityManager.RunningAppProcessInfo runningAppProcessInfo = runningProcessMap.get(processRecord.pid);
             if (runningAppProcessInfo != null) {
                 runningAppProcessInfo.processName = processRecord.processName;
+                // Guests must see guest package identity, not host:
+                // microG validates calling package via pkgList by pid
+                // (plugin-32 fork).
+                runningAppProcessInfo.pkgList =
+                        new String[]{processRecord.getPackageName()};
                 appProcessInfo.mAppProcessInfoList.add(runningAppProcessInfo);
             }
         }

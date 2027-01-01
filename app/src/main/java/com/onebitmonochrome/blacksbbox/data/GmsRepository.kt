@@ -70,6 +70,7 @@ class GmsRepository {
     private fun microGDir() = File(BlackBoxCore.getContext().filesDir, "microg").apply { mkdirs() }
     private fun microGServicesApk() = File(microGDir(), "microg-services.apk")
     private fun microGCompanionApk() = File(microGDir(), "microg-companion.apk")
+    private fun microGGsfApk() = File(microGDir(), "microg-gsf.apk")
     private fun microGVersionFile() = File(microGDir(), "version.txt")
 
     fun microGAppsState(): MicroGAppsState {
@@ -78,14 +79,15 @@ class GmsRepository {
         val ok = services.length() > 100_000
         val tag = if (ok && microGVersionFile().exists())
             microGVersionFile().readText().trim().ifEmpty { null } else null
-        return MicroGAppsState(ok, tag, (services.length() + companion.length()) / (1024 * 1024))
+        return MicroGAppsState(ok, tag, (services.length() + companion.length() + microGGsfApk().length()) / (1024 * 1024))
     }
 
     fun deleteMicroGApps(): Boolean {
         var ok = true
-        listOf(microGServicesApk(), microGCompanionApk(), microGVersionFile(),
+        listOf(microGServicesApk(), microGCompanionApk(), microGGsfApk(), microGVersionFile(),
             File(microGDir(), "microg-services.apk.part"),
-            File(microGDir(), "microg-companion.apk.part")).forEach {
+            File(microGDir(), "microg-companion.apk.part"),
+            File(microGDir(), "microg-gsf.apk.part")).forEach {
             if (it.exists() && !it.delete()) ok = false
         }
         return ok && !microGAppsState().downloaded
@@ -121,6 +123,22 @@ class GmsRepository {
             download(url, microGCompanionApk(), vendingSize) { bytes ->
                 done = gmsSize + bytes; report("Downloading microG Companion…") }
         } ?: microGCompanionApk().delete()
+        // Third component (plugin-32 fork): microG GSF
+        // (com.google.android.gsf) is not in the GitHub release; the
+        // fork fetches it from microg.org's F-Droid repo. Non-fatal:
+        // Services+Companion still install without it.
+        try {
+            onProgress(MicroGProgress(99, "Downloading microG GSF…"))
+            val index = JSONObject(
+                httpGet("https://microg.org/fdroid/repo/index-v1.json"))
+                .getJSONObject("packages")
+            val apkName = index.getJSONArray("com.google.android.gsf")
+                .getJSONObject(0).getString("apkName")
+            download("https://microg.org/fdroid/repo/$apkName",
+                microGGsfApk(), 0, minSize = 1_000) { }
+        } catch (t: Throwable) {
+            microGGsfApk().delete()
+        }
         microGVersionFile().writeText(tag)
         onProgress(MicroGProgress(100, "microG apps are downloaded"))
         return tag
@@ -140,7 +158,8 @@ class GmsRepository {
             } else downloadMicroGApps(onProgress)
             onProgress(MicroGProgress(100, "Installing microG…"))
             val vendingApk = microGCompanionApk().takeIf { it.length() > 100_000 }
-            val result = BlackBoxCore.get().installMicroG(userID, microGServicesApk(), vendingApk)
+            val gsfApk = microGGsfApk().takeIf { it.length() > 10_000 }
+            val result = BlackBoxCore.get().installMicroG(userID, microGServicesApk(), vendingApk, gsfApk)
             success = result.success
             message = if (success) {
                 getString(R.string.microg_install_success, tag) +
@@ -172,6 +191,7 @@ class GmsRepository {
     }
 
     private fun download(url: String, dest: File, expectedSize: Long = 0,
+                         minSize: Long = 100_000,
                          onBytes: (Long) -> Unit = {}) {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.setRequestProperty("User-Agent", "LainBoxVirtual")
@@ -191,7 +211,7 @@ class GmsRepository {
                 }
             }
         }
-        if (part.length() < 100_000) {
+        if (part.length() < minSize) {
             part.delete()
             throw IllegalStateException("Downloaded file too small: ${dest.name}")
         }
