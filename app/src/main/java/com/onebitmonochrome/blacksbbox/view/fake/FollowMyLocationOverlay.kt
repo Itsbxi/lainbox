@@ -26,6 +26,7 @@ import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.util.MapTileIndex
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
@@ -43,18 +44,25 @@ class FollowMyLocationOverlay : BaseActivity() {
     private lateinit var pinMarker: Marker
     private var lookupGeneration = 0
 
-    // English-labelled tiles (CARTO Voyager over OpenStreetMap data);
-    // the stock MAPNIK source labels places in the local language.
-    private val englishTiles = XYTileSource(
-        "CartoVoyagerEn", 0, 20, 256, ".png",
+    // English-labelled tiles, no API key (Esri World Street Map; CARTO
+    // raster tiles now answer "API KEY REQUIRED"). Esri uses z/y/x order,
+    // unlike osmdroid's z/x/y, so build the URL explicitly.
+    private val englishTiles = object : XYTileSource(
+        "EsriWorldStreetEn", 0, 19, 256, "",
         arrayOf(
-            "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://c.basemaps.cartocdn.com/rastertiles/voyager/",
-            "https://d.basemaps.cartocdn.com/rastertiles/voyager/"
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/"
         ),
-        "\u00a9 OpenStreetMap contributors \u00a9 CARTO"
-    )
+        "Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, " +
+            "Esri Japan, METI, Esri China (Hong Kong), Esri Korea, " +
+            "Esri (Thailand), NGCC, \u00a9 OpenStreetMap contributors, " +
+            "and the GIS User Community"
+    ) {
+        override fun getTileURLString(pMapTileIndex: Long): String {
+            return baseUrl + MapTileIndex.getZoom(pMapTileIndex) + "/" +
+                MapTileIndex.getY(pMapTileIndex) + "/" +
+                MapTileIndex.getX(pMapTileIndex)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
