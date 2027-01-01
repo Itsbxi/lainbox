@@ -428,7 +428,7 @@ public class ActivityStack {
             for (TaskRecord next : mTasks.values()) {
                 if (userId == next.userId) {
                     for (ActivityRecord activity : next.activities) {
-                        if (activity.token == token) {
+                        if (sameToken(activity.token, token) || sameToken(activity, token)) {
                             record = activity;
                             break;
                         }
@@ -454,7 +454,7 @@ public class ActivityStack {
             for (TaskRecord next : mTasks.values()) {
                 if (userId == next.userId) {
                     for (ActivityRecord activity : next.activities) {
-                        if (activity.token == token) {
+                        if (sameToken(activity.token, token) || sameToken(activity, token)) {
                             return next;
                         }
                     }
@@ -524,6 +524,27 @@ public class ActivityStack {
         }
     }
 
+    private static boolean sameToken(IBinder a, IBinder b) {
+        if (a == b) return true;
+        if (a == null || b == null) return false;
+        try { if (a.equals(b)) return true; } catch (Throwable ignored) {}
+        // Binder proxies for the same activity token arrive as different Java
+        // objects across processes; their hash is derived from the binder handle.
+        try { return a.hashCode() == b.hashCode() && a.getInterfaceDescriptor() != null
+                && a.getInterfaceDescriptor().equals(b.getInterfaceDescriptor()); } catch (Throwable ignored) { return false; }
+    }
+
+    private ActivityRecord topActivityRecord(int userId) {
+        ActivityRecord top = null;
+        for (TaskRecord next : mTasks.values()) {
+            if (userId == next.userId) {
+                ActivityRecord candidate = next.getTopActivityRecord();
+                if (candidate != null && !candidate.finished) top = candidate;
+            }
+        }
+        return top;
+    }
+
     public String getCallingPackage(IBinder token, int userId) {
         synchronized (mTasks) {
             synchronizeTasks();
@@ -539,8 +560,11 @@ public class ActivityStack {
                     return activityRecordByToken.info.packageName;
                 }
             }
-            // Android returns null when there is no calling activity. Returning the
-            // host package here only leaks host identity without helping the guest.
+            ActivityRecord top = topActivityRecord(userId);
+            if (top != null && top.info != null && top.info.packageName != null) {
+                Log.d(TAG, "getCallingPackage fallback top=" + top.component);
+                return top.info.packageName;
+            }
             return BlackBoxCore.getAppPackageName();
         }
     }
@@ -558,6 +582,11 @@ public class ActivityStack {
                 if (activityRecordByToken.component != null) {
                     return activityRecordByToken.component;
                 }
+            }
+            ActivityRecord top = topActivityRecord(userId);
+            if (top != null && top.component != null) {
+                Log.d(TAG, "getCallingActivity fallback top=" + top.component);
+                return top.component;
             }
             String appPkg = BlackBoxCore.getAppPackageName();
             if (appPkg != null) {
