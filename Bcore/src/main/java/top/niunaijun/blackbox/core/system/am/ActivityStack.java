@@ -425,6 +425,14 @@ public class ActivityStack {
     private ActivityRecord findActivityRecordByToken(int userId, IBinder token) {
         ActivityRecord record = null;
         if (token != null) {
+            synchronized (mLaunchingActivities) {
+                for (ActivityRecord activity : mLaunchingActivities) {
+                    if (userId == activity.userId
+                            && (sameToken(activity.token, token) || sameToken(activity, token))) {
+                        return activity;
+                    }
+                }
+            }
             for (TaskRecord next : mTasks.values()) {
                 if (userId == next.userId) {
                     for (ActivityRecord activity : next.activities) {
@@ -547,7 +555,10 @@ public class ActivityStack {
 
     public String getCallingPackage(IBinder token, int userId) {
         synchronized (mTasks) {
-            synchronizeTasks();
+            // No synchronizeTasks(): it prunes tasks not in recents,
+            // which dropped the microG chooser/sign-in records and
+            // leaked the host package as the caller.
+
             ActivityRecord activityRecordByToken = findActivityRecordByToken(userId, token);
             if (activityRecordByToken != null) {
                 ActivityRecord resultTo = findActivityRecordByToken(userId, activityRecordByToken.resultTo);
@@ -571,15 +582,17 @@ public class ActivityStack {
 
     public ComponentName getCallingActivity(IBinder token, int userId) {
         synchronized (mTasks) {
-            synchronizeTasks();
+
             ActivityRecord activityRecordByToken = findActivityRecordByToken(userId, token);
             if (activityRecordByToken != null) {
                 ActivityRecord resultTo = findActivityRecordByToken(userId, activityRecordByToken.resultTo);
                 if (resultTo != null) {
+                    Log.d(TAG, "getCallingActivity resultTo=" + resultTo.component);
                     return resultTo.component;
                 }
                 // Privacy: fall back to the current virtual activity (best-effort).
                 if (activityRecordByToken.component != null) {
+                    Log.d(TAG, "getCallingActivity self=" + activityRecordByToken.component);
                     return activityRecordByToken.component;
                 }
             }

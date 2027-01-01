@@ -23,7 +23,7 @@ import top.niunaijun.blackbox.utils.compat.BuildCompat;
 public class ServiceConnectionDelegate extends IServiceConnection.Stub {
     private static final Map<IBinder, ServiceConnectionDelegate> sServiceConnectDelegate = new HashMap<>();
     private final IServiceConnection mConn;
-    private final ComponentName mComponentName;
+    private ComponentName mComponentName;
     private String mRewriteGuestPkg;
     private String mRewriteHostPkg;
 
@@ -51,8 +51,19 @@ public class ServiceConnectionDelegate extends IServiceConnection.Stub {
             } catch (RemoteException e) {
                 e.printStackTrace();
             }
-            delegate = new ServiceConnectionDelegate(base, intent.getComponent());
+            ComponentName target = intent.getComponent();
+            if (target == null && intent.getPackage() != null) {
+                target = new ComponentName(intent.getPackage(),
+                        intent.getAction() != null ? intent.getAction() : intent.getPackage());
+            }
+            delegate = new ServiceConnectionDelegate(base, target);
             sServiceConnectDelegate.put(iBinder, delegate);
+        } else if (intent.getComponent() != null) {
+            // Same IServiceConnection binder is reused for later binds;
+            // a stale component (e.g. a local guest service) makes GMS
+            // client libs throw "Binding only allowed within app" when
+            // the microG broker connects. Always report the latest bind.
+            delegate.mComponentName = intent.getComponent();
         }
         return delegate;
     }
