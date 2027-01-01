@@ -433,8 +433,14 @@ public class BActivityThread extends IBActivityThread.Stub {
             // (MT Manager native <clinit> missing despite preload).
             // Force recreation from virtual ApplicationInfo + guest loader.
             try {
+                // Never leave the factory null: LoadedApk.getClassLoader()
+                // calls mAppComponentFactory.instantiateClassLoader() and
+                // NPEs (GMS .ui activity launch crash loop). A default
+                // factory lets the classloader recreate; the guest's own
+                // factory is restored from the guest loader below.
                 top.niunaijun.blackbox.utils.Reflector.with(loadedApk)
-                        .field("mAppComponentFactory").set(null);
+                        .field("mAppComponentFactory")
+                        .set(new android.app.AppComponentFactory());
             } catch (Throwable ignored) {
             }
             try {
@@ -447,7 +453,28 @@ public class BActivityThread extends IBActivityThread.Stub {
         }
 
         try {
-            BRLoadedApk.get(loadedApk).getClassLoader();
+            ClassLoader recreatedCl = BRLoadedApk.get(loadedApk).getClassLoader();
+            // Restore the guest AppComponentFactory, instantiated by the
+            // recreated guest classloader (see default-factory note above).
+            try {
+                String factoryName = Build.VERSION.SDK_INT >= 28
+                        ? applicationInfo.appComponentFactory : null;
+                Object guestFactory = null;
+                if (factoryName != null && !factoryName.isEmpty()
+                        && recreatedCl != null) {
+                    guestFactory = Class.forName(factoryName, true, recreatedCl)
+                            .getDeclaredConstructor().newInstance();
+                }
+                if (guestFactory instanceof android.app.AppComponentFactory) {
+                    top.niunaijun.blackbox.utils.Reflector.with(loadedApk)
+                            .field("mAppComponentFactory").set(guestFactory);
+                    Slog.d(TAG, "Restored guest AppComponentFactory pkg="
+                            + packageName + " factory=" + factoryName);
+                }
+            } catch (Throwable t) {
+                Slog.w(TAG, "Guest AppComponentFactory restore failed for "
+                        + packageName + " (keeping default): " + t);
+            }
         } catch (Throwable t) {
             Slog.w(TAG, "Failed to (re)create LoadedApk classloader: " + t.getMessage());
         }

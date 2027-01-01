@@ -28,6 +28,7 @@ import top.niunaijun.blackbox.BlackBoxCore;
 import top.niunaijun.blackbox.app.BActivityThread;
 import top.niunaijun.blackbox.core.GmsCore;
 import top.niunaijun.blackbox.core.env.AppSystemEnv;
+import top.niunaijun.blackbox.core.env.BEnvironment;
 import top.niunaijun.blackbox.core.env.ClonePermissions;
 import top.niunaijun.blackbox.core.env.SamsungHealthCompat;
 import top.niunaijun.blackbox.core.shizuku.VirtualShizuku;
@@ -146,7 +147,56 @@ public class IPackageManagerProxy extends BinderInvocationStub {
     }
     static Object hostCall(Object who, Method method, Object[] args) throws Throwable {
         MethodParameterUtils.replaceUserIdIfNeeded(args, args.length - 1);
-        return method.invoke(who, args);
+        return virtualizeGoogleDataDirs(method.invoke(who, args));
+    }
+
+    // Host Google info carries the REAL data dirs
+    // (/data/user/0/com.google.android.gms, .../com.android.vending),
+    // which the guest process (host UID) cannot write and which would
+    // merge clone data into the real Play services/Store data. Keep
+    // real code paths/signatures for detection, but point every data
+    // dir at this virtual user's blackbox storage.
+    static Object virtualizeGoogleDataDirs(Object result) {
+        try {
+            ApplicationInfo ai = null;
+            if (result instanceof ApplicationInfo) {
+                ai = (ApplicationInfo) result;
+            } else if (result instanceof PackageInfo) {
+                ai = ((PackageInfo) result).applicationInfo;
+            }
+            if (ai == null || !isGooglePkg(ai.packageName)) return result;
+            int userId = BlackBoxCore.getUserId();
+            java.io.File dataDir = BEnvironment.getDataDir(ai.packageName, userId);
+            java.io.File deDataDir = BEnvironment.getDeDataDir(ai.packageName, userId);
+            //noinspection ResultOfMethodCallIgnored
+            dataDir.mkdirs();
+            //noinspection ResultOfMethodCallIgnored
+            deDataDir.mkdirs();
+            ai.dataDir = dataDir.getAbsolutePath();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                ai.deviceProtectedDataDir = deDataDir.getAbsolutePath();
+                try {
+                    Reflector.with(ai).field("credentialProtectedDataDir")
+                            .set(ai.dataDir);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Reflector.with(ai).field("deviceEncryptedDataDir")
+                            .set(ai.deviceProtectedDataDir);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    Reflector.with(ai).field("credentialEncryptedDataDir")
+                            .set(ai.dataDir);
+                } catch (Throwable ignored) {
+                }
+            }
+            Slog.d(TAG, "Virtualized Google data dirs pkg=" + ai.packageName
+                    + " dataDir=" + ai.dataDir);
+        } catch (Throwable t) {
+            Slog.w(TAG, "virtualizeGoogleDataDirs failed: " + t);
+        }
+        return result;
     }
 
     public IPackageManagerProxy() {
@@ -523,6 +573,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
             appInfo.flags = ApplicationInfo.FLAG_SYSTEM | ApplicationInfo.FLAG_INSTALLED;
             appInfo.enabled = true;
             appInfo.uid = 10001;
+            virtualizeGoogleDataDirs(appInfo);
             packageInfo.applicationInfo = appInfo;
             
             Slog.d(TAG, "GetPackageInfo: Providing fake Google Play Services info");
@@ -663,7 +714,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                         if (real != null) {
                             for (java.util.Iterator<ApplicationInfo> it = installedApplications.iterator(); it.hasNext();) { ApplicationInfo ai = it.next(); if (ai != null && pkg.equals(ai.packageName)) it.remove(); }
                             real.enabled = true;
-                            installedApplications.add(real);
+                            installedApplications.add((ApplicationInfo) virtualizeGoogleDataDirs(real));
                         }
                     } catch (Throwable ignored) {}
                 }
@@ -687,7 +738,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                         if (real != null) {
                             for (java.util.Iterator<PackageInfo> it = installedPackages.iterator(); it.hasNext();) { PackageInfo pi = it.next(); if (pi != null && pkg.equals(pi.packageName)) it.remove(); }
                             if (real.applicationInfo != null) real.applicationInfo.enabled = true;
-                            installedPackages.add(real);
+                            installedPackages.add((PackageInfo) virtualizeGoogleDataDirs(real));
                         }
                     } catch (Throwable ignored) {}
                 }
