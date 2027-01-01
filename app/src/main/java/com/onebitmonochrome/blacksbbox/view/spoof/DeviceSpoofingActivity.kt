@@ -44,6 +44,15 @@ class DeviceSpoofingActivity : BaseActivity() {
     // still match it, otherwise the edited values save as custom.
     private var pendingDevicePresetCode: String? = null
     private var suppressSpinnerSfx = false
+    // Manufacturer/model per preset, same order as
+    // DeviceSpoofManager.DEVICE_PRESET_CODES. Model is the exact
+    // profile model (Samsung label differs: "Samsung Galaxy S26+").
+    private val devicePresetManufacturers = listOf(
+            "Google", "Google", "Google", "Google",
+            "Google", "Google", "Google", "Google", "Samsung")
+    private val devicePresetModels = listOf(
+            "Pixel 10 Pro XL", "Pixel 10 Pro", "Pixel 10", "Pixel 10 Pro Fold",
+            "Pixel 9 Pro XL", "Pixel 9 Pro", "Pixel 9", "Pixel 8 Pro", "Galaxy S26+")
     private val countryPresetCodes = listOf("us", "gb", "de", "fr", "ca", "au", "jp", "ae", "custom")
     // Must match @array/net_spoofing_timezones; index 0 = real timezone.
     private val timezoneIds = listOf(
@@ -81,8 +90,6 @@ class DeviceSpoofingActivity : BaseActivity() {
         OrionChrome.styleCard(viewBinding.cardTz, OrionChrome.CardRole.SURFACE, 24)
 
         OrionChrome.stylePillButton(viewBinding.acceptChangeButton, primaryLime = true)
-        OrionChrome.stylePillButton(viewBinding.samsungPresetButton, primaryIndigo = true)
-        OrionChrome.stylePillButton(viewBinding.devicePresetButton, primaryIndigo = true)
         OrionChrome.stylePillButton(viewBinding.resetDefaultsButton)
         OrionChrome.stylePillButton(viewBinding.randomizeImsiButton)
         OrionChrome.stylePillButton(viewBinding.randomizeIccidButton)
@@ -390,29 +397,7 @@ class DeviceSpoofingActivity : BaseActivity() {
             toast(R.string.device_spoofing_reset)
         }
 
-        viewBinding.devicePresetSpinner.adapter = ArrayAdapter(
-                this, android.R.layout.simple_spinner_dropdown_item,
-                DeviceSpoofManager.DEVICE_PRESET_LABELS.toList())
-        viewBinding.devicePresetButton.setOnClickListener {
-            val code = DeviceSpoofManager.DEVICE_PRESET_CODES[
-                    viewBinding.devicePresetSpinner.selectedItemPosition
-                            .coerceIn(0, DeviceSpoofManager.DEVICE_PRESET_CODES.lastIndex)]
-            pendingDevicePresetCode = code
-            suppressSpinnerSfx = true
-            fillFields(DeviceSpoofManager.getDevicePreset(currentUserID(), code))
-            viewBinding.spoofRoot.post { suppressSpinnerSfx = false }
-            LainSounds.play(this, "success")
-            toast(R.string.device_spoofing_preset_loaded)
-        }
-
-        viewBinding.samsungPresetButton.setOnClickListener {
-            pendingDevicePresetCode = "samsung_s26_plus"
-            suppressSpinnerSfx = true
-            fillFields(DeviceSpoofManager.getSamsungPreset(currentUserID()))
-            viewBinding.spoofRoot.post { suppressSpinnerSfx = false }
-            LainSounds.play(this, "success")
-            toast(R.string.device_spoofing_samsung_loaded)
-        }
+        setupDeviceDropdowns()
 
         viewBinding.countryPresetSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
@@ -469,9 +454,67 @@ class DeviceSpoofingActivity : BaseActivity() {
         }
     }
 
+    /** Models offered for a manufacturer; empty = unknown/custom. */
+    private fun modelsForManufacturer(manufacturer: String): List<String> =
+            devicePresetModels.filterIndexed { index, _ ->
+                devicePresetManufacturers[index].equals(manufacturer, ignoreCase = true)
+            }
+
+    private fun updateModelDropdown(manufacturer: String) {
+        val models = modelsForManufacturer(manufacturer)
+                .ifEmpty { devicePresetModels }
+        viewBinding.deviceModelEdit.setAdapter(ArrayAdapter(
+                this, android.R.layout.simple_spinner_dropdown_item, models))
+    }
+
+    /** Loads a preset into the fields; Accept Change saves it exactly. */
+    private fun loadDevicePreset(code: String) {
+        pendingDevicePresetCode = code
+        suppressSpinnerSfx = true
+        fillFields(DeviceSpoofManager.getDevicePreset(currentUserID(), code))
+        viewBinding.spoofRoot.post { suppressSpinnerSfx = false }
+        LainSounds.play(this, "tap")
+    }
+
+    /**
+     * Manufacturer and Model are dropdowns inside their own fields.
+     * Picking a model loads that preset (codename/fingerprint kept
+     * for Accept Change); picking a manufacturer narrows the model
+     * list and loads its first model if the current one is not its.
+     * Typing a custom value still works and saves as custom.
+     */
+    private fun setupDeviceDropdowns() {
+        viewBinding.deviceManufacturerEdit.setAdapter(ArrayAdapter(
+                this, android.R.layout.simple_spinner_dropdown_item,
+                devicePresetManufacturers.distinct()))
+        updateModelDropdown(
+                viewBinding.deviceManufacturerEdit.text?.toString().orEmpty().trim())
+        viewBinding.deviceManufacturerEdit.setOnItemClickListener { parent, _, position, _ ->
+            val manufacturer = parent.getItemAtPosition(position)?.toString().orEmpty()
+            updateModelDropdown(manufacturer)
+            val currentModel = viewBinding.deviceModelEdit.text?.toString().orEmpty().trim()
+            val models = modelsForManufacturer(manufacturer)
+            if (currentModel !in models && models.isNotEmpty()) {
+                val index = devicePresetModels.indexOf(models.first())
+                loadDevicePreset(DeviceSpoofManager.DEVICE_PRESET_CODES[index])
+            } else {
+                LainSounds.play(this, "tap")
+            }
+        }
+        viewBinding.deviceModelEdit.setOnItemClickListener { parent, _, position, _ ->
+            val model = parent.getItemAtPosition(position)?.toString().orEmpty()
+            val index = devicePresetModels.indexOf(model)
+            if (index >= 0) {
+                loadDevicePreset(
+                        DeviceSpoofManager.DEVICE_PRESET_CODES[index])
+            }
+        }
+    }
+
     private fun fillFields(profile: DeviceSpoofProfile) {
-        viewBinding.deviceManufacturerEdit.setText(profile.manufacturer)
-        viewBinding.deviceModelEdit.setText(profile.model)
+        viewBinding.deviceManufacturerEdit.setText(profile.manufacturer, false)
+        viewBinding.deviceModelEdit.setText(profile.model, false)
+        updateModelDropdown(profile.manufacturer)
         viewBinding.androidIdEdit.setText(profile.androidId)
         fillSimFields(profile)
         selectedCountryPreset = profile.countryPreset

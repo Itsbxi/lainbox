@@ -27,7 +27,24 @@ public class ProxyPendingActivity extends Activity {
         pendingActivityRecord.mTarget.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         pendingActivityRecord.mTarget.setExtrasClassLoader(BlackBoxCore.getApplication().getClassLoader());
         IntentSanitizer.restoreSanitizedClassExtras(pendingActivityRecord.mTarget, BActivityThread.getApplication().getClassLoader());
-        startActivity(pendingActivityRecord.mTarget);
+        try {
+            startActivity(pendingActivityRecord.mTarget);
+        } catch (RuntimeException e) {
+            // Android 17 intent-redirect hardening: target was unparceled
+            // without a creator token. Retry with a freshly built intent.
+            Slog.w(TAG, "ProxyPendingActivity retry with fresh intent: " + e.getMessage());
+            try {
+                Intent fresh = new Intent(pendingActivityRecord.mTarget.getAction());
+                fresh.setDataAndType(pendingActivityRecord.mTarget.getData(),
+                        pendingActivityRecord.mTarget.getType());
+                fresh.setPackage(pendingActivityRecord.mTarget.getPackage());
+                fresh.setComponent(pendingActivityRecord.mTarget.getComponent());
+                fresh.setFlags(pendingActivityRecord.mTarget.getFlags());
+                fresh.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(fresh);
+            } catch (RuntimeException ignored) {
+            }
+        }
     }
 
     public static class P0 extends ProxyPendingActivity {

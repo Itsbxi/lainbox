@@ -71,7 +71,7 @@ public class ActivityManagerCommonProxy {
             
             
             if (intent.getParcelableExtra("_B_|_target_") != null) {
-                return method.invoke(who, args);
+                return invokeStartActivitySafely(who, method, args);
             }
             if (ComponentUtils.isRequestInstall(intent)) {
                 File file = FileProviderHandler.convertFile(BActivityThread.getApplication(), intent.getData());
@@ -98,7 +98,7 @@ public class ActivityManagerCommonProxy {
                     return 0;
                 }
                 intent.setData(FileProviderHandler.convertFileUri(BActivityThread.getApplication(), intent.getData()));
-                return method.invoke(who, args);
+                return invokeStartActivitySafely(who, method, args);
             }
             String dataString = intent.getDataString();
             if (dataString != null && dataString.equals("package:" + BActivityThread.getAppPackageName())) {
@@ -186,7 +186,7 @@ public class ActivityManagerCommonProxy {
                     // IPackageManagerProxy), so this request is never attempted.
 
                     launchOpenHostActivityInOwnTaskIfNeeded(intent, args);
-                    return method.invoke(who, args);
+                    return invokeStartActivitySafely(who, method, args);
                 }
             }
 
@@ -202,6 +202,85 @@ public class ActivityManagerCommonProxy {
                     StartActivityCompat.getFlags(args),
                     StartActivityCompat.getOptions(args));
             return 0;
+        }
+
+        // Android 17 intent-redirect hardening rejects intents unparceled from
+        // extras/pending records without a creator token. Retry once with a
+        // freshly built intent (created by this process) instead of crashing.
+        private Object invokeStartActivitySafely(Object who, Method method, Object[] args) throws Throwable {
+            try {
+                return method.invoke(who, args);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                Throwable cause = e.getCause();
+                if (!(cause instanceof SecurityException)
+                        || cause.getMessage() == null
+                        || !cause.getMessage().contains("IntentRedirect")) {
+                    throw e;
+                }
+                Intent original = getIntent(args);
+                if (original == null) {
+                    throw e;
+                }
+                Object[] retryArgs = args.clone();
+                for (int i = 0; i < retryArgs.length; i++) {
+                    if (retryArgs[i] == original) {
+                        retryArgs[i] = freshIntent(original);
+                    }
+                }
+                Slog.w(TAG, "IntentRedirect hardening: retrying with fresh intent " + original);
+                return method.invoke(who, retryArgs);
+            }
+        }
+
+        static Intent freshIntent(Intent src) {
+            Intent fresh = new Intent(src.getAction());
+            fresh.setDataAndType(src.getData(), src.getType());
+            fresh.setPackage(src.getPackage());
+            fresh.setComponent(src.getComponent());
+            if (src.getCategories() != null) {
+                for (String category : src.getCategories()) {
+                    fresh.addCategory(category);
+                }
+            }
+            fresh.setFlags(src.getFlags());
+            try {
+                if (src.getSelector() != null) {
+                    fresh.setSelector(freshIntent(src.getSelector()));
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                Bundle extras = src.getExtras();
+                if (extras != null) {
+                    Bundle copy = new Bundle();
+                    for (String key : extras.keySet()) {
+                        Object value = extras.get(key);
+                        // Nested intents carry the same missing-token problem.
+                        if (value instanceof Intent) {
+                            continue;
+                        }
+                        copy.putString(key, value instanceof String ? (String) value : null);
+                        if (!(value instanceof String)) {
+                            copy.remove(key);
+                            putExtraValue(copy, key, value);
+                        }
+                    }
+                    fresh.putExtras(copy);
+                }
+            } catch (Throwable ignored) {
+            }
+            return fresh;
+        }
+
+        private static void putExtraValue(Bundle bundle, String key, Object value) {
+            if (value instanceof Integer) bundle.putInt(key, (Integer) value);
+            else if (value instanceof Long) bundle.putLong(key, (Long) value);
+            else if (value instanceof Boolean) bundle.putBoolean(key, (Boolean) value);
+            else if (value instanceof Float) bundle.putFloat(key, (Float) value);
+            else if (value instanceof Double) bundle.putDouble(key, (Double) value);
+            else if (value instanceof CharSequence) bundle.putCharSequence(key, (CharSequence) value);
+            else if (value instanceof android.os.Parcelable) bundle.putParcelable(key, (android.os.Parcelable) value);
+            else if (value instanceof java.io.Serializable) bundle.putSerializable(key, (java.io.Serializable) value);
         }
 
         private Intent getIntent(Object[] args) {

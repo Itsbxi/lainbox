@@ -3,6 +3,9 @@ package com.onebitmonochrome.blacksbbox.view.fake
 import android.app.Activity
 import android.os.Bundle
 import android.view.MenuItem
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.TextView
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.OnBackPressedCallback
 import androidx.core.app.ActivityCompat
@@ -14,10 +17,15 @@ import com.onebitmonochrome.blacksbbox.util.inflate
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.base.BaseActivity
 import com.onebitmonochrome.blacksbbox.view.ui.OrionChrome
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import java.util.Locale
+import org.json.JSONArray
+import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.MapEventsOverlay
 import org.osmdroid.views.overlay.Marker
@@ -32,10 +40,26 @@ class FollowMyLocationOverlay : BaseActivity() {
 
     lateinit var startPoint: GeoPoint
     private var targetPkg: String? = null
+    private lateinit var pinMarker: Marker
+    private var lookupGeneration = 0
+
+    // English-labelled tiles (CARTO Voyager over OpenStreetMap data);
+    // the stock MAPNIK source labels places in the local language.
+    private val englishTiles = XYTileSource(
+        "CartoVoyagerEn", 0, 20, 256, ".png",
+        arrayOf(
+            "https://a.basemaps.cartocdn.com/rastertiles/voyager/",
+            "https://b.basemaps.cartocdn.com/rastertiles/voyager/",
+            "https://c.basemaps.cartocdn.com/rastertiles/voyager/",
+            "https://d.basemaps.cartocdn.com/rastertiles/voyager/"
+        ),
+        "\u00a9 OpenStreetMap contributors \u00a9 CARTO"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Configuration.getInstance().load(this, PreferenceManager.getDefaultSharedPreferences(this))
+        Configuration.getInstance().userAgentValue = packageName
 
         setContentView(binding.root)
         val toolbar = binding.toolbarLayout.toolbar
@@ -64,6 +88,15 @@ class FollowMyLocationOverlay : BaseActivity() {
         binding.applyLocationBtn.setOnClickListener {
             finishWithResult(startPoint)
         }
+        binding.searchLayout.setEndIconOnClickListener { submitSearch() }
+        binding.searchInput.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                submitSearch()
+                true
+            } else {
+                false
+            }
+        }
 
         val location: BLocation? = intent.getParcelableExtra("location")
         targetPkg = intent.getStringExtra("pkg")
@@ -75,20 +108,17 @@ class FollowMyLocationOverlay : BaseActivity() {
         }
         updateCoordSubtitle(startPoint)
 
-        val startMarker = Marker(binding.map)
-        startMarker.position = startPoint
-        startMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+        pinMarker = Marker(binding.map)
+        pinMarker.position = startPoint
+        pinMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
 
-        binding.map.overlays.add(startMarker)
+        binding.map.overlays.add(pinMarker)
         val mReceive: MapEventsReceiver = object : MapEventsReceiver {
             override fun singleTapConfirmedHelper(p: GeoPoint): Boolean {
                 LainSounds.play(this@FollowMyLocationOverlay, "tap")
-                startPoint = p
-                startMarker.position = p
-                startMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                binding.map.overlays.add(startMarker)
-                updateCoordSubtitle(p)
-                toast(String.format(Locale.US, "%.5f - %.5f", p.latitude, p.longitude))
+                movePin(p)
+                // Tap-and-search: name the tapped place (in English).
+                reverseLookup(p)
                 return false
             }
 
@@ -101,7 +131,7 @@ class FollowMyLocationOverlay : BaseActivity() {
         mapController.setZoom(12.5)
 
         mapController.setCenter(startPoint)
-        binding.map.setTileSource(TileSourceFactory.MAPNIK)
+        binding.map.setTileSource(englishTiles)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -111,6 +141,129 @@ class FollowMyLocationOverlay : BaseActivity() {
                 }
             }
         )
+    }
+
+
+    private fun movePin(p: GeoPoint) {
+        startPoint = p
+        pinMarker.position = p
+        pinMarker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+        if (!binding.map.overlays.contains(pinMarker)) {
+            binding.map.overlays.add(pinMarker)
+        }
+        updateCoordSubtitle(p)
+        binding.map.invalidate()
+    }
+
+    private fun submitSearch() {
+        val query = binding.searchInput.text?.toString()?.trim().orEmpty()
+        if (query.isEmpty()) return
+        val generation = ++lookupGeneration
+        binding.heroSubtitle.text = "Searching\u2026"
+        Thread {
+            val url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5" +
+                "&accept-language=en&q=" + URLEncoder.encode(query, "UTF-8")
+            val body = httpGet(url)
+            val results = ArrayList<Triple<String, Double, Double>>()
+            if (body != null) {
+                try {
+                    val array = JSONArray(body)
+                    for (i in 0 until array.length()) {
+                        val item = array.getJSONObject(i)
+                        results.add(
+                            Triple(
+                                item.optString("display_name"),
+                                item.optString("lat").toDoubleOrNull() ?: continue,
+                                item.optString("lon").toDoubleOrNull() ?: continue
+                            )
+                        )
+                    }
+                } catch (e: Exception) {
+                    // fall through to the no-results message
+                }
+            }
+            runOnUiThread {
+                if (generation != lookupGeneration || isFinishing) return@runOnUiThread
+                showSearchResults(results)
+            }
+        }.start()
+    }
+
+    private fun showSearchResults(results: List<Triple<String, Double, Double>>) {
+        val container = binding.searchResults
+        container.removeAllViews()
+        if (results.isEmpty()) {
+            updateCoordSubtitle(startPoint)
+            toast("No place found")
+            container.visibility = View.GONE
+            return
+        }
+        for ((name, lat, lon) in results) {
+            val row = TextView(this)
+            row.text = name
+            row.textSize = 14f
+            row.setPadding(28, 22, 28, 22)
+            row.setOnClickListener {
+                LainSounds.play(this, "tap")
+                val point = GeoPoint(lat, lon)
+                movePin(point)
+                binding.map.controller.setZoom(14.0)
+                binding.map.controller.animateTo(point)
+                binding.heroSubtitle.text = name
+                container.removeAllViews()
+                container.visibility = View.GONE
+            }
+            container.addView(row)
+        }
+        container.visibility = View.VISIBLE
+    }
+
+    private fun reverseLookup(p: GeoPoint) {
+        val generation = ++lookupGeneration
+        Thread {
+            val url = "https://nominatim.openstreetmap.org/reverse?format=jsonv2" +
+                "&accept-language=en&lat=" + p.latitude + "&lon=" + p.longitude
+            val body = httpGet(url)
+            val name = if (body != null) {
+                try {
+                    JSONObject(body).optString("display_name")
+                } catch (e: Exception) {
+                    ""
+                }
+            } else {
+                ""
+            }
+            runOnUiThread {
+                if (generation != lookupGeneration || isFinishing) return@runOnUiThread
+                if (name.isNotEmpty()) {
+                    binding.heroSubtitle.text = name
+                    toast(name)
+                }
+            }
+        }.start()
+    }
+
+    private fun httpGet(url: String): String? {
+        var connection: HttpURLConnection? = null
+        return try {
+            connection = URL(url).openConnection() as HttpURLConnection
+            connection.connectTimeout = 8000
+            connection.readTimeout = 8000
+            connection.setRequestProperty(
+                "User-Agent",
+                "LainBoxVirtual/1.0 (github.com/Itsbxi/lainbox)"
+            )
+            connection.setRequestProperty("Accept-Language", "en")
+            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
+                null
+            } else {
+                connection.inputStream.bufferedReader().use { it.readText() }
+            }
+        } catch (e: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     private fun updateCoordSubtitle(p: GeoPoint) {

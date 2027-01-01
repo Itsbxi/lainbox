@@ -15,6 +15,7 @@ import top.niunaijun.blackbox.fake.hook.BinderInvocationStub;
 import top.niunaijun.blackbox.fake.hook.MethodHook;
 import top.niunaijun.blackbox.fake.device.NetworkSpoofManager;
 import top.niunaijun.blackbox.fake.hook.ProxyMethod;
+import top.niunaijun.blackbox.utils.MethodParameterUtils;
 
 
 public class IWifiManagerProxy extends BinderInvocationStub {
@@ -44,7 +45,18 @@ public class IWifiManagerProxy extends BinderInvocationStub {
         
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            WifiInfo wifiInfo = (WifiInfo) method.invoke(who, args);
+            // Android 17 validates the package argument belongs to the calling UID;
+            // the guest package does not, so present the host package instead.
+            MethodParameterUtils.replaceAllAppPkg(args);
+            WifiInfo wifiInfo;
+            try {
+                wifiInfo = (WifiInfo) method.invoke(who, args);
+            } catch (Throwable t) {
+                wifiInfo = fakeWifiInfo();
+            }
+            if (wifiInfo == null) {
+                wifiInfo = fakeWifiInfo();
+            }
             BRWifiInfo.get(wifiInfo)._set_mBSSID("ac:62:5a:82:65:c4");
             BRWifiInfo.get(wifiInfo)._set_mMacAddress("ac:62:5a:82:65:c4");
             BRWifiInfo.get(wifiInfo)._set_mWifiSsid(BRWifiSsid.get().createFromAsciiEncoded("BlackBox_Wifi"));
@@ -56,6 +68,16 @@ public class IWifiManagerProxy extends BinderInvocationStub {
                 }
             }
             return wifiInfo;
+        }
+
+        private static WifiInfo fakeWifiInfo() {
+            try {
+                java.lang.reflect.Constructor<WifiInfo> c = WifiInfo.class.getDeclaredConstructor();
+                c.setAccessible(true);
+                return c.newInstance();
+            } catch (Throwable ignored) {
+                return null;
+            }
         }
 
         public static String intIP2StringIP(int ip) {
@@ -83,7 +105,13 @@ public class IWifiManagerProxy extends BinderInvocationStub {
     public static class GetDhcpInfo extends MethodHook {
         @Override
         protected Object hook(Object who, Method method, Object[] args) throws Throwable {
-            DhcpInfo info = (DhcpInfo) method.invoke(who, args);
+            MethodParameterUtils.replaceAllAppPkg(args);
+            DhcpInfo info;
+            try {
+                info = (DhcpInfo) method.invoke(who, args);
+            } catch (Throwable t) {
+                info = new DhcpInfo();
+            }
             NetworkSpoofManager.Profile net = NetworkSpoofManager.currentOrLoad();
             if (net != null && net.ipSpoofEnabled) {
                 if (info == null) {

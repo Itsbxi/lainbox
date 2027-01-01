@@ -156,17 +156,18 @@
                                 android:textSize="13sp" />
 
                         <com.google.android.material.textfield.TextInputLayout
-                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="14dp"
                                 android:hint="@string/device_spoofing_manufacturer"
+                                app:endIconMode="dropdown_menu"
                                 app:boxCornerRadiusBottomEnd="16dp"
                                 app:boxCornerRadiusBottomStart="16dp"
                                 app:boxCornerRadiusTopEnd="16dp"
                                 app:boxCornerRadiusTopStart="16dp">
 
-                            <com.google.android.material.textfield.TextInputEditText
+                            <com.google.android.material.textfield.MaterialAutoCompleteTextView
                                     android:id="@+id/device_manufacturer_edit"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
@@ -174,17 +175,18 @@
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
-                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                                style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="12dp"
                                 android:hint="@string/device_spoofing_model"
+                                app:endIconMode="dropdown_menu"
                                 app:boxCornerRadiusBottomEnd="16dp"
                                 app:boxCornerRadiusBottomStart="16dp"
                                 app:boxCornerRadiusTopEnd="16dp"
                                 app:boxCornerRadiusTopStart="16dp">
 
-                            <com.google.android.material.textfield.TextInputEditText
+                            <com.google.android.material.textfield.MaterialAutoCompleteTextView
                                     android:id="@+id/device_model_edit"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
@@ -912,35 +914,6 @@
                         android:text="@string/device_spoofing_accept_change"
                         android:textAllCaps="false" />
 
-                <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:text="@string/device_spoofing_device_preset" />
-
-                <Spinner
-                        android:id="@+id/device_preset_spinner"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp" />
-
-                <com.google.android.material.button.MaterialButton
-                        android:id="@+id/device_preset_button"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="@string/device_spoofing_apply_preset"
-                        android:textAllCaps="false" />
-
-                <com.google.android.material.button.MaterialButton
-                        android:id="@+id/samsung_preset_button"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="@string/device_spoofing_samsung_preset"
-                        android:textAllCaps="false" />
 
                 <com.google.android.material.button.MaterialButton
                         android:id="@+id/reset_defaults_button"
