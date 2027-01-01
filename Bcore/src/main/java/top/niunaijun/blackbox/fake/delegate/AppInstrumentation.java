@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.app.Instrumentation;
 import android.content.Context;
+import android.content.ComponentName;
 import android.content.ContextWrapper;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
@@ -12,6 +13,7 @@ import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.Bundle;
+import android.os.IBinder;
 import android.os.Build;
 import android.os.PersistableBundle;
 import android.text.TextUtils;
@@ -123,6 +125,7 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
         ActivityInfo info = BRActivity.get(activity).mActivityInfo();
         ContextCompat.fix(activity);
         forceActivityContextPackage(activity);
+        fixCallingReferrer(activity, info);
         ensureActivityResourceContext(activity);
         ActivityCompat.fix(activity);
         int themeId = info.theme;
@@ -167,6 +170,65 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
             }
         }
         ActivityManagerCompat.setActivityOrientation(activity, info.screenOrientation);
+    }
+
+
+    private void fixCallingReferrer(Activity activity, ActivityInfo info) {
+        // Activity.getCallingActivity()/getCallingPackage() return the
+        // cached mReferrer without any binder call when it is set. The
+        // system fills it with the host ProxyActivity component, so
+        // microG saw com.lainbox.virtual as the caller and rejected
+        // AssistedSignInActivity with "Invalid calling package" even
+        // though our ActivityStack lookup was never consulted.
+        try {
+            String hostPkg = BlackBoxCore.getAppPackageName();
+            Object referrerObj = getFieldValue(activity, "mReferrer");
+            String referrer = referrerObj instanceof String ? (String) referrerObj : null;
+            ComponentName referrerComponent = referrer != null
+                    ? ComponentName.unflattenFromString(referrer) : null;
+            if (referrerComponent != null && hostPkg != null
+                    && !hostPkg.equals(referrerComponent.getPackageName())) {
+                return;
+            }
+            ComponentName calling = null;
+            Object tokenObj = getFieldValue(activity, "mToken");
+            if (tokenObj instanceof IBinder
+                    && top.niunaijun.blackbox.core.GmsCore.isMicroGPackage(activity.getPackageName())) {
+                try {
+                    calling = BlackBoxCore.getBActivityManager()
+                            .getCallingActivity((IBinder) tokenObj, BActivityThread.getUserId());
+                } catch (Throwable ignored) {}
+            }
+            if (calling == null || (hostPkg != null && hostPkg.equals(calling.getPackageName()))) {
+                String pkg = info != null && info.packageName != null
+                        ? info.packageName : activity.getPackageName();
+                String cls = info != null && info.name != null
+                        ? info.name : activity.getClass().getName();
+                calling = new ComponentName(pkg, cls);
+            }
+            if (setFieldIfPresent(activity, "mReferrer", calling.flattenToString())) {
+                Log.d(TAG, "fixCallingReferrer " + activity.getClass().getName()
+                        + " referrer=" + referrer + " -> " + calling);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "fixCallingReferrer failed", t);
+        }
+    }
+
+    private static Object getFieldValue(Object target, String fieldName) {
+        Class<?> c = target.getClass();
+        while (c != null) {
+            try {
+                Field f = c.getDeclaredField(fieldName);
+                f.setAccessible(true);
+                return f.get(target);
+            } catch (NoSuchFieldException ignored) {
+                c = c.getSuperclass();
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private boolean isAppCompatActivity(Activity activity) {
