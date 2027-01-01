@@ -13,6 +13,11 @@
 
 
 
+        <Preference
+                android:key="microg_manager"
+                android:title="@string/microg_manager"
+                android:summary="@string/jump_microg"/>
+
         <SwitchPreferenceCompat
                 app:layout="@layout/preference_lain_switch"
                 app:widgetLayout="@layout/preference_widget_switch_compat"

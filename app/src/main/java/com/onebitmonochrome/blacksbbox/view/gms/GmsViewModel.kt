@@ -25,6 +25,12 @@ class GmsViewModel(private val mRepo: GmsRepository) : BaseViewModel() {
         }
     }
 
+    fun installMicroG(userID: Int) {
+        launchOnUI {
+            mRepo.installMicroG(userID, mUpdateInstalledLiveData)
+        }
+    }
+
     fun uninstallGms(userID: Int) {
         launchOnUI {
             mRepo.uninstallGms(userID,mUpdateInstalledLiveData)

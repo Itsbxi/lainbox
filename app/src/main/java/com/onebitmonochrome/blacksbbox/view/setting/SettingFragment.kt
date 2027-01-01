@@ -21,6 +21,7 @@ import com.onebitmonochrome.blacksbbox.app.AppManager
 import com.onebitmonochrome.blacksbbox.util.Motion
 import com.onebitmonochrome.blacksbbox.util.toast
 import com.onebitmonochrome.blacksbbox.view.gms.GmsManagerActivity
+import com.onebitmonochrome.blacksbbox.view.gms.MicroGManagerActivity
 import java.io.File
 import java.io.FileOutputStream
 import java.nio.charset.StandardCharsets
@@ -49,7 +50,7 @@ class SettingFragment : PreferenceFragmentCompat() {
             }
 
     // ---- Orion bento settings hub (Electric Indigo & Acid Lime cards, drag to reorder) ----
-    private val hubDefault = listOf("look_feel", "permission_manager", "use_vpn_network", "gms_manager", "send_logs", "about_owner", "all")
+    private val hubDefault = listOf("look_feel", "permission_manager", "use_vpn_network", "gms_manager", "microg_manager", "send_logs", "about_owner", "all")
     private fun hubOrder(): MutableList<String> {
         val sp = PreferenceManager.getDefaultSharedPreferences(requireContext())
         val saved = sp.getString("settings_hub_order", null)
@@ -144,6 +145,7 @@ class SettingFragment : PreferenceFragmentCompat() {
             "permission_manager" to arrayOf("⛨", "Permissions", "Per-clone toggles"),
             "use_vpn_network" to arrayOf("◎", "Network", "Cloned VPN real TUN"),
             "gms_manager" to arrayOf("⬢", "Google services", "GMS manager"),
+            "microg_manager" to arrayOf("⬡", "microG", "Latest microG core"),
             "send_logs" to arrayOf("♫", "Send logs", "Share debug logs"),
             "about_owner" to arrayOf("✿", "About", "Itsbxi on GitHub"),
             "all" to arrayOf("▦", "All settings", "Open full list")
@@ -523,7 +525,7 @@ class SettingFragment : PreferenceFragmentCompat() {
         setPreferencesFromResource(R.xml.setting, rootKey)
         run {
             val ui = com.onebitmonochrome.blacksbbox.view.patch.LainUi
-            val keys = listOf("gms_manager", "root_hide", "daemon_enable", "use_vpn_network",
+            val keys = listOf("gms_manager", "microg_manager", "root_hide", "daemon_enable", "use_vpn_network",
                 "disable_flag_secure", "look_feel", "host_signing_fallback",
                 "freeze_app_instantly", "send_logs", "about_owner")
             keys.forEachIndexed { i, k ->
@@ -532,6 +534,7 @@ class SettingFragment : PreferenceFragmentCompat() {
         }
 
         initGms()
+        initMicroG()
         initLookFeel()
         initPermissionManager()
         initHostSigningFallback()
@@ -834,6 +837,15 @@ class SettingFragment : PreferenceFragmentCompat() {
         } else {
             gmsManagerPreference.summary = getString(R.string.no_gms)
             gmsManagerPreference.isEnabled = false
+        }
+    }
+
+    private fun initMicroG() {
+        val pref = findPreference<Preference>("microg_manager") ?: return
+        pref.setOnPreferenceClickListener {
+            com.onebitmonochrome.blacksbbox.util.LainSounds.play(requireContext(), "navigation")
+            MicroGManagerActivity.start(requireContext())
+            true
         }
     }
 

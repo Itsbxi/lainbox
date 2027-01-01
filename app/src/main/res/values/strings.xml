@@ -244,6 +244,10 @@
     <string name="disable_gms_hint">Clear the current Google service environment? Google service data will be cleared.</string>
     <string name="wipe_gms">Wipe GMS</string>
     <string name="wipe_gms_hint">This will wipe Google Play and all installed additions to it completely.</string>
+    <string name="gms_real_google">Real Google</string>
+    <string name="gms_microg">microG (latest)</string>
+    <string name="microg_install_success">microG %1$s installed. Apps in this space now see microG as Google Play services.</string>
+    <string name="microg_install_fail">microG install failed: %1$s</string>
     <string name="no_gms">Currently, there is no Google service environment on mobile phones.</string>
 
     <string name="send_logs_title">Send Logs</string>
@@ -322,4 +326,10 @@
     <string name="dock_patches">Patches</string>
     <string name="dock_settings">Settings</string>
     <string name="empty_hint_pill">Tap + Clone app below</string>
+    <string name="microg_manager">microG</string>
+    <string name="jump_microg">Latest official microG core per user space</string>
+    <string name="enable_microg">Enable microG</string>
+    <string name="enable_microg_hint">Downloads the latest official microG Services + Companion and installs them in this user space. Apps will see microG as Google Play services. Real Google services in this space will be replaced.</string>
+    <string name="disable_microg">Disable microG</string>
+    <string name="disable_microg_hint">Remove microG from this user space?</string>
 </resources>

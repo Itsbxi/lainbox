@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Set;
 
 import top.niunaijun.blackbox.BlackBoxCore;
+import top.niunaijun.blackbox.core.env.BEnvironment;
 import top.niunaijun.blackbox.entity.pm.InstallResult;
 import top.niunaijun.blackbox.utils.Slog;
 
@@ -137,7 +138,70 @@ public class GmsCore {
         }
     }
 
+    // ---- microG mode -------------------------------------------------
+    // Per-user marker: when present, this virtual user's Google packages
+    // are microG (downloaded latest official release, installed from
+    // file) instead of clones of the host's real Google packages.
+    // Guests then resolve GMS/Play Store to the virtual microG packages
+    // and IPackageManagerProxy spoofs the Google signing certificate
+    // inside the sandbox (FakeGApps-style), so apps believe microG is
+    // Google Play services. Real host GMS is never delegated to.
+    private static java.io.File microGMarker(int userId) {
+        return new java.io.File(BEnvironment.getUserDir(userId), "microg_mode");
+    }
+
+    public static boolean isMicroGMode(int userId) {
+        try { return microGMarker(userId).exists(); } catch (Throwable t) { return false; }
+    }
+
+    public static void setMicroGMode(int userId, boolean on) {
+        try {
+            java.io.File marker = microGMarker(userId);
+            if (on) {
+                java.io.File parent = marker.getParentFile();
+                if (parent != null) parent.mkdirs();
+                if (!marker.exists()) marker.createNewFile();
+            } else if (marker.exists()) {
+                marker.delete();
+            }
+        } catch (Throwable t) {
+            Slog.w(TAG, "setMicroGMode failed: " + t);
+        }
+    }
+
+    /**
+     * Install microG Services + Companion APK files into this virtual
+     * user as com.google.android.gms / com.android.vending, replacing
+     * any real Google clones. Marker is set only on success.
+     */
+    public static InstallResult installMicroG(int userId, java.io.File gmsApk,
+                                              java.io.File vendingApk) {
+        BlackBoxCore core = BlackBoxCore.get();
+        uninstallGApps(userId);
+        InstallResult gms = core.installPackageAsUser(gmsApk, userId);
+        if (gms == null || !gms.success) {
+            setMicroGMode(userId, false);
+            return gms != null ? gms
+                    : new InstallResult().installError(GMS_PKG, "microG install failed");
+        }
+        String note = "";
+        if (vendingApk != null) {
+            InstallResult vending = core.installPackageAsUser(vendingApk, userId);
+            if (vending == null || !vending.success) {
+                note = "microG Companion (Play Store) install failed: "
+                        + (vending == null ? "no result" : vending.msg);
+                Slog.w(TAG, note);
+            }
+        }
+        setMicroGMode(userId, true);
+        InstallResult result = new InstallResult();
+        result.msg = note;
+        Slog.i(TAG, "microG mode enabled for user " + userId);
+        return result;
+    }
+
     public static InstallResult installGApps(int userId) {
+        setMicroGMode(userId, false);
         Set<String> googleApps = new HashSet<>();
 
         googleApps.addAll(GOOGLE_SERVICE);
@@ -154,6 +218,7 @@ public class GmsCore {
     }
 
     public static void uninstallGApps(int userId) {
+        setMicroGMode(userId, false);
         uninstallPackages(GOOGLE_SERVICE, userId);
         uninstallPackages(GOOGLE_APP, userId);
     }

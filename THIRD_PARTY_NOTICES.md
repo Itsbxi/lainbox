@@ -26,3 +26,13 @@ Bundle discovery uses the Patch Bundle Registry
 (https://github.com/Jman-Github/Patch-Bundle-Registry, Unlicense
 catalog). Bundle binaries remain hosted by, and licensed by,
 their publishers.
+
+## microG
+
+The optional microG GMS mode downloads the latest official microG
+Services (GmsCore) and microG Companion APKs at runtime from
+https://github.com/microg/GmsCore/releases and installs them inside
+the virtual user space only; they are not bundled in this app.
+microG is a free reimplementation of Google Play services, licensed
+under the Apache License 2.0. LainBox Virtual is not affiliated with
+microG or Google.
