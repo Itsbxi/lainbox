@@ -25,6 +25,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapEventsReceiver
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.MapTileIndex
 import org.osmdroid.util.GeoPoint
@@ -139,7 +140,27 @@ class FollowMyLocationOverlay : BaseActivity() {
         mapController.setZoom(12.5)
 
         mapController.setCenter(startPoint)
-        binding.map.setTileSource(englishTiles)
+        // Map style toggle: OSM fast (local labels) vs English slow.
+        // Choice is remembered; English is the default.
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        fun applyMapStyle(english: Boolean) {
+            binding.map.setTileSource(
+                if (english) englishTiles else TileSourceFactory.MAPNIK
+            )
+            binding.map.invalidate()
+        }
+        val startEnglish = prefs.getBoolean("gps_map_english", true)
+        binding.mapStyleToggle.check(
+            if (startEnglish) R.id.map_style_english else R.id.map_style_fast
+        )
+        applyMapStyle(startEnglish)
+        binding.mapStyleToggle.addOnButtonCheckedListener { _, checkedId, isChecked ->
+            if (!isChecked) return@addOnButtonCheckedListener
+            val english = checkedId == R.id.map_style_english
+            prefs.edit().putBoolean("gps_map_english", english).apply()
+            LainSounds.play(this, "tap")
+            applyMapStyle(english)
+        }
 
         onBackPressedDispatcher.addCallback(
             this,
