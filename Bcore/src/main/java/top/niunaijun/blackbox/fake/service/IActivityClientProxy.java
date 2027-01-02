@@ -2,8 +2,11 @@ package top.niunaijun.blackbox.fake.service;
 
 import android.app.ActivityManager;
 import android.os.IBinder;
+import android.util.Log;
 
+import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
 
 import black.android.app.BRActivityClient;
 import black.android.app.BRActivityClientActivityClientControllerSingleton;
@@ -28,11 +31,44 @@ public class IActivityClientProxy extends ClassInvocationStub {
     @Override
     protected Object getWho() {
         if (who != null) {
-            return who;
+            return unwrap(who);
         }
         Object instance = BRActivityClient.get().getInstance();
         Object singleton = BRActivityClient.get(instance).INTERFACE_SINGLETON();
-        return BRSingleton.get(singleton).get();
+        return unwrap(BRSingleton.get(singleton).get());
+    }
+
+    // The singleton slot holds our proxy after the first inject, and
+    // HCallbackProxy may have installed a second IActivityClientProxy
+    // into mKnownInstance. Never use either as the base: wrapping our
+    // own proxy makes unhooked calls (getTaskForActivity) delegate to
+    // themselves until StackOverflowError. Unwrap to the real
+    // controller; ClassInvocationStub additionally re-installs the
+    // existing proxy instead of re-wrapping on checkEnv.
+    private Object unwrap(Object candidate) {
+        Object current = candidate;
+        for (int depth = 0; depth < 8 && current != null; depth++) {
+            if (!Proxy.isProxyClass(current.getClass())) {
+                return current;
+            }
+            InvocationHandler handler;
+            try {
+                handler = Proxy.getInvocationHandler(current);
+            } catch (Throwable ignored) {
+                return current;
+            }
+            if (!(handler instanceof IActivityClientProxy)) {
+                return current;
+            }
+            Object base = ((IActivityClientProxy) handler).getBase();
+            if (base == null || base == current) {
+                // Own proxy with no recoverable base here; return it
+                // so ClassInvocationStub's re-install guard applies.
+                return current;
+            }
+            current = base;
+        }
+        return current;
     }
 
     @Override
@@ -56,7 +92,15 @@ public class IActivityClientProxy extends ClassInvocationStub {
     public boolean isBadEnv() {
         try {
             Object controller = BRActivityClient.get().getActivityClientController();
-            return !(controller instanceof java.lang.reflect.Proxy);
+            boolean ours = controller != null
+                    && Proxy.isProxyClass(controller.getClass())
+                    && Proxy.getInvocationHandler(controller) instanceof IActivityClientProxy;
+            if (!ours) {
+                Log.d(TAG, "isBadEnv: controller="
+                        + (controller == null ? "null" : controller.getClass().getName())
+                        + " is not our proxy, will re-install");
+            }
+            return !ours;
         } catch (Throwable ignored) {
             return false;
         }

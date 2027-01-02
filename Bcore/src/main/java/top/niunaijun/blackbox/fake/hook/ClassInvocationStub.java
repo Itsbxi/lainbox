@@ -40,13 +40,40 @@ public abstract class ClassInvocationStub implements InvocationHandler, IInjectH
         onlyProxy = o;
     }
 
+    private boolean isOwnProxy(Object candidate) {
+        try {
+            return candidate != null
+                    && Proxy.isProxyClass(candidate.getClass())
+                    && Proxy.getInvocationHandler(candidate) == this;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     @Override
     public void injectHook() {
-        mBase = getWho();
-        
-        if (mBase == null) {
+        Object who = getWho();
+
+        if (who == null) {
             return;
         }
+        // Re-injection (checkEnv after the system reset the slot we
+        // installed into) must never wrap our own proxy: getWho()
+        // then returns mProxyInvocation, and assigning it to mBase
+        // loses the real base, so every unhooked call delegates to
+        // itself forever (StackOverflowError, e.g.
+        // IActivityClientController.getTaskForActivity). Keep the
+        // existing base/proxy and only re-install the proxy.
+        if (mProxyInvocation != null && mBase != null
+                && (who == mProxyInvocation || isOwnProxy(who))) {
+            Log.d(TAG, "injectHook: re-installing existing proxy for "
+                    + getClass().getSimpleName());
+            if (!onlyProxy) {
+                inject(mBase, mProxyInvocation);
+            }
+            return;
+        }
+        mBase = who;
         mProxyInvocation = Proxy.newProxyInstance(mBase.getClass().getClassLoader(), MethodParameterUtils.getAllInterface(mBase.getClass()), this);
         if (!onlyProxy) {
             inject(mBase, mProxyInvocation);
