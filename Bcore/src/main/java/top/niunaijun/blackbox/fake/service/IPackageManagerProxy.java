@@ -342,10 +342,17 @@ public class IPackageManagerProxy extends BinderInvocationStub {
         }
 
         private Object createFakeInstallSourceInfo() {
-            // GMS on: Play availability/billing checks require the
-            // installer to be Google Play (com.android.vending);
-            // null installer made them report Play unavailable.
-            // GMS off: privacy-first null fields as before.
+            // GMS on or microG mode: Play availability/billing and
+            // app-recognition checks require the installer to be
+            // Google Play (com.android.vending); a null installer
+            // made them report Play unavailable / app unverified.
+            // microG guests already see vending from
+            // getInstallerPackageName, so getInstallSourceInfo must
+            // agree instead of contradicting it with null fields.
+            // Both off: privacy-first null fields as before.
+            boolean playInstaller = hostGms() || microGMode();
+            Slog.d(TAG, "getInstallSourceInfo playInstaller=" + playInstaller
+                    + " microG=" + microGMode());
             try {
                 Class<?> cls = Class.forName("android.content.pm.InstallSourceInfo");
                 Constructor<?>[] ctors = cls.getDeclaredConstructors();
@@ -360,7 +367,7 @@ public class IPackageManagerProxy extends BinderInvocationStub {
                         for (int i = 0; i < types.length; i++) {
                             Class<?> t = types[i];
                             if (t == String.class) {
-                                params[i] = hostGms() ? "com.android.vending" : null;
+                                params[i] = playInstaller ? "com.android.vending" : null;
                             } else if (t == int.class || t == Integer.class) {
                                 params[i] = 0;
                             } else if (t == boolean.class || t == Boolean.class) {
