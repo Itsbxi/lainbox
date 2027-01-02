@@ -186,6 +186,18 @@ public class NativeCore {
                 try {
                     int callingBUid = BlackBoxCore.getCallingBUid();
                     if (callingBUid > 0 && callingBUid < Process.LAST_APPLICATION_UID) {
+                        // Same guest app calling itself (e.g. Firebase
+                        // Messaging's WithinAppServiceBinder, which throws
+                        // "Binding only allowed within app" unless
+                        // Binder.getCallingUid() == Process.myUid()):
+                        // report the real uid so within-app checks pass.
+                        // Cross-app calls (clone -> microG) still report
+                        // the caller's virtual uid for identification.
+                        int ownBUid = BlackBoxCore.getBUid();
+                        if (ownBUid > 0
+                                && callingBUid % 100000 == ownBUid % 100000) {
+                            return Process.myUid();
+                        }
                         return callingBUid;
                     }
                 } catch (Exception e) {

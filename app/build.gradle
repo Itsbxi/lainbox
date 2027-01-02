@@ -57,6 +57,15 @@ android {
     buildTypes {
         debug {
             signingConfig signingConfigs.debugConfig
+            // Guest processes run inside this app, so a debuggable host
+            // turns on ART CheckJNI for every clone. Google's DroidGuard
+            // payload (microG Play Integrity) makes a JNI call CheckJNI
+            // rejects (IBinder.dump), aborting com.google.android.gms
+            // .unstable and leaving the integrity token empty. Real GMS /
+            // microG system apps are not debuggable and never hit this.
+            // Keep the fixed debug signing (install-over updates), just
+            // ship non-debuggable like a normal app.
+            debuggable false
         }
         release {
             signingConfig signingConfigs.debugConfig
