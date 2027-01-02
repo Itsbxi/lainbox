@@ -172,6 +172,14 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
             int taskId = BRIActivityManager.get(BRActivityManagerNative.get().getDefault()).getTaskForActivity(token, false);
             BlackBoxCore.getBActivityManager().onActivityCreated(taskId, token, stubRecord.mActivityRecord);
 
+            // Activity.getCallingActivity() goes through
+            // ActivityClient's controller, whose mKnownInstance the
+            // system fills with the real controller, bypassing our
+            // singleton proxy. Install the proxy on every launch
+            // (previously only the Android 12 branch did, so on
+            // Android 13 microG read the host ProxyActivity as the
+            // caller and rejected sign-in).
+            checkActivityClient();
             if(BuildCompat.isTiramisu()){
                 LaunchActivityItemContext launchActivityItemContext = BRLaunchActivityItem.get(r);
                 launchActivityItemContext._set_mIntent(stubRecord.mTarget);
@@ -183,7 +191,6 @@ public class HCallbackProxy implements IInjectHook, Handler.Callback {
                 clientRecordContext._set_activityInfo(activityInfo);
                 clientRecordContext._set_packageInfo(BActivityThread.currentActivityThread().getPackageInfo());
 
-                checkActivityClient();
             } else if (BuildCompat.isPie()) {
                 LaunchActivityItemContext launchActivityItemContext = BRLaunchActivityItem.get(r);
                 launchActivityItemContext._set_mIntent(stubRecord.mTarget);

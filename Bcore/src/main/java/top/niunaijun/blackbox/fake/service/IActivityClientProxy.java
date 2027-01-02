@@ -6,6 +6,7 @@ import android.os.IBinder;
 import java.lang.reflect.Method;
 
 import black.android.app.BRActivityClient;
+import black.android.app.BRActivityClientActivityClientControllerSingleton;
 import black.android.util.BRSingleton;
 import top.niunaijun.blackbox.fake.frameworks.BActivityManager;
 import top.niunaijun.blackbox.fake.hook.ClassInvocationStub;
@@ -39,11 +40,26 @@ public class IActivityClientProxy extends ClassInvocationStub {
         Object instance = BRActivityClient.get().getInstance();
         Object singleton = BRActivityClient.get(instance).INTERFACE_SINGLETON();
         BRSingleton.get(singleton)._set_mInstance(proxyInvocation);
+        // ActivityClient.getActivityClientController() returns
+        // mKnownInstance before the singleton, and the system fills
+        // it with the real controller at bind time. Replace it too,
+        // or getCallingActivity()/getCallingPackage() bypass this
+        // proxy and report the host ProxyActivity as the caller.
+        try {
+            BRActivityClientActivityClientControllerSingleton.get(singleton)
+                    ._set_mKnownInstance(proxyInvocation);
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
     public boolean isBadEnv() {
-        return false;
+        try {
+            Object controller = BRActivityClient.get().getActivityClientController();
+            return !(controller instanceof java.lang.reflect.Proxy);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     @Override

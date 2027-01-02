@@ -174,20 +174,18 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
 
 
     private void fixCallingReferrer(Activity activity, ActivityInfo info) {
-        // Activity.getCallingActivity()/getCallingPackage() return the
-        // cached mReferrer without any binder call when it is set. The
-        // system fills it with the host ProxyActivity component, so
-        // microG saw com.lainbox.virtual as the caller and rejected
-        // AssistedSignInActivity with "Invalid calling package" even
-        // though our ActivityStack lookup was never consulted.
+        // The system fills mReferrer with the host package, so
+        // getReferrer() reports LainBox instead of the virtual
+        // caller. Rewrite it to the real virtual caller package
+        // (mReferrer holds a package name, not a component).
+        // Note getCallingActivity() itself goes through
+        // ActivityClient's controller; that proxy is installed by
+        // HCallbackProxy/IActivityClientProxy.
         try {
-            String hostPkg = BlackBoxCore.getAppPackageName();
+            String hostPkg = BlackBoxCore.getHostPkg();
             Object referrerObj = getFieldValue(activity, "mReferrer");
             String referrer = referrerObj instanceof String ? (String) referrerObj : null;
-            ComponentName referrerComponent = referrer != null
-                    ? ComponentName.unflattenFromString(referrer) : null;
-            if (referrerComponent != null && hostPkg != null
-                    && !hostPkg.equals(referrerComponent.getPackageName())) {
+            if (referrer != null && hostPkg != null && !hostPkg.equals(referrer)) {
                 return;
             }
             ComponentName calling = null;
@@ -206,9 +204,10 @@ public final class AppInstrumentation extends BaseInstrumentationDelegate implem
                         ? info.name : activity.getClass().getName();
                 calling = new ComponentName(pkg, cls);
             }
-            if (setFieldIfPresent(activity, "mReferrer", calling.flattenToString())) {
+            if (setFieldIfPresent(activity, "mReferrer", calling.getPackageName())) {
                 Log.d(TAG, "fixCallingReferrer " + activity.getClass().getName()
-                        + " referrer=" + referrer + " -> " + calling);
+                        + " referrer=" + referrer + " -> " + calling
+                        + " callingActivity=" + activity.getCallingActivity());
             }
         } catch (Throwable t) {
             Log.w(TAG, "fixCallingReferrer failed", t);
