@@ -15,20 +15,37 @@ import top.niunaijun.blackbox.utils.Slog;
 
 public class ProxyPendingActivity extends Activity {
     public static final String TAG = "ProxyPendingActivity";
+    private static final int REQUEST_FORWARD = 0xB001;
+    private static final String STATE_FORWARDED = "lainbox_pending_forwarded";
+    private boolean forwarded;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        finish();
+        if (savedInstanceState != null && savedInstanceState.getBoolean(STATE_FORWARDED)) {
+            // Recreated while the forwarded activity is still running;
+            // do not launch the target a second time, wait for its result.
+            forwarded = true;
+            return;
+        }
         ProxyPendingRecord pendingActivityRecord = ProxyPendingRecord.create(getIntent());
         Slog.d(TAG, "ProxyPendingActivity: " + pendingActivityRecord);
-        if (pendingActivityRecord.mTarget == null)
+        if (pendingActivityRecord.mTarget == null) {
+            finish();
             return;
-        pendingActivityRecord.mTarget.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        // This trampoline must stay alive and relay the result. Callers
+        // such as Credential Manager launch the PendingIntent with
+        // startIntentSenderForResult: finishing here immediately queues
+        // RESULT_CANCELED for the caller, and launching the target in a
+        // new task drops its result, so a successful microG sign-in was
+        // reported to the app as "activity is cancelled by the user".
+        // Forward for result instead and relay in onActivityResult.
         pendingActivityRecord.mTarget.setExtrasClassLoader(BlackBoxCore.getApplication().getClassLoader());
         IntentSanitizer.restoreSanitizedClassExtras(pendingActivityRecord.mTarget, BActivityThread.getApplication().getClassLoader());
+        forwarded = true;
         try {
-            startActivity(pendingActivityRecord.mTarget);
+            startActivityForResult(pendingActivityRecord.mTarget, REQUEST_FORWARD);
         } catch (RuntimeException e) {
             // Android 17 intent-redirect hardening: target was unparceled
             // without a creator token. Retry with a freshly built intent.
@@ -40,11 +57,32 @@ public class ProxyPendingActivity extends Activity {
                 fresh.setPackage(pendingActivityRecord.mTarget.getPackage());
                 fresh.setComponent(pendingActivityRecord.mTarget.getComponent());
                 fresh.setFlags(pendingActivityRecord.mTarget.getFlags());
-                fresh.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(fresh);
+                if (pendingActivityRecord.mTarget.getExtras() != null) {
+                    fresh.putExtras(pendingActivityRecord.mTarget.getExtras());
+                }
+                startActivityForResult(fresh, REQUEST_FORWARD);
             } catch (RuntimeException ignored) {
+                finish();
             }
         }
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_FORWARDED, forwarded);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_FORWARD) {
+            return;
+        }
+        Slog.d(TAG, "ProxyPendingActivity relay resultCode=" + resultCode
+                + " hasData=" + (data != null));
+        setResult(resultCode, data);
+        finish();
     }
 
     public static class P0 extends ProxyPendingActivity {

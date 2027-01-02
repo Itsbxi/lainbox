@@ -107,9 +107,14 @@ public class ActivityStack {
         ActivityInfo activityInfo = resolveInfo.activityInfo;
 
         ActivityRecord sourceRecord = findActivityRecordByToken(userId, resultTo);
-        if (sourceRecord == null) {
+        if (sourceRecord == null && requestCode < 0) {
             resultTo = null;
         }
+        // If requestCode >= 0 but the caller has no virtual record (the
+        // ProxyPendingActivity trampoline forwarding a PendingIntent,
+        // e.g. microG's credential chooser), keep resultTo: nulling it
+        // drops the activity result and the caller only ever receives
+        // the trampoline's RESULT_CANCELED.
         TaskRecord sourceTask = null;
         if (sourceRecord != null) {
             sourceTask = sourceRecord.task;
@@ -140,7 +145,8 @@ public class ActivityStack {
 
         
         if (taskRecord == null || taskRecord.needNewTask()) {
-            return startActivityInNewTaskLocked(userId, intent, activityInfo, resultTo, launchModeFlags);
+            return startActivityInNewTaskLocked(userId, intent, resolvedType, activityInfo,
+                    resultTo, resultWho, requestCode, flags, options, launchModeFlags);
         }
         
         mAms.moveTaskToFront(taskRecord.id, 0);
@@ -249,7 +255,11 @@ public class ActivityStack {
             if (top != null) {
                 resultTo = top.token;
             }
-        } else if (sourceTask != null) {
+        } else if (sourceTask != null && requestCode < 0) {
+            // For-result launches must keep the exact caller token:
+            // replacing it with the task top misdelivers the result when
+            // the caller is not on top (e.g. a translucent HiddenActivity
+            // under the app's MainActivity).
             ActivityRecord top = sourceTask.getTopActivityRecord();
             if (top != null) {
                 resultTo = top.token;
@@ -277,10 +287,34 @@ public class ActivityStack {
         return getStartStubActivityIntentInner(intent, targetApp.bpid, userId, stubRecord, info);
     }
 
-    private int startActivityInNewTaskLocked(int userId, Intent intent, ActivityInfo
-            activityInfo, IBinder resultTo, int launchMode) {
+    private int startActivityInNewTaskLocked(int userId, Intent intent, String resolvedType,
+            ActivityInfo activityInfo, IBinder resultTo, String resultWho, int requestCode,
+            int flags, Bundle options, int launchMode) {
         ActivityRecord record = newActivityRecord(intent, activityInfo, resultTo, userId);
         Intent shadow = startActivityProcess(userId, intent, activityInfo, record);
+
+        if (requestCode >= 0 && resultTo != null) {
+            // Launched for a result (e.g. ProxyPendingActivity forwarding
+            // microG's credential chooser): a new-task launch through the
+            // host context cannot deliver the result back, so start it
+            // through the real activity manager with the caller's
+            // appThread and result linkage intact, in the caller's task.
+            shadow.setAction(UUID.randomUUID().toString());
+            shadow.addFlags(launchMode);
+            Log.d(TAG, "startActivityInNewTaskLocked for result: " + activityInfo.name
+                    + " requestCode=" + requestCode);
+            IInterface targetAppThread = null;
+            try {
+                ProcessRecord target = BProcessManagerService.get().findProcessRecord(
+                        activityInfo.packageName, activityInfo.processName, userId);
+                if (target != null) {
+                    targetAppThread = target.appThread;
+                }
+            } catch (Throwable ignored) {
+            }
+            return realStartActivityLocked(callerAppThread(targetAppThread), shadow, resolvedType,
+                    resultTo, resultWho, requestCode, flags, options);
+        }
 
         shadow.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
         shadow.addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT);
@@ -289,6 +323,23 @@ public class ActivityStack {
 
         BlackBoxCore.getContext().startActivity(shadow);
         return 0;
+    }
+
+    // The real activity manager expects the caller's IApplicationThread;
+    // passing the target task's process can make it drop a resultTo that
+    // belongs to a different process (the PendingIntent trampoline).
+    // Binder.getCallingPid() is the guest caller on this binder thread;
+    // internal host calls find no guest process and keep the fallback.
+    private IInterface callerAppThread(IInterface fallback) {
+        try {
+            ProcessRecord caller = BProcessManagerService.get()
+                    .findProcessByPid(Binder.getCallingPid());
+            if (caller != null && caller.appThread != null) {
+                return caller.appThread;
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
     }
 
     private int startActivityInSourceTask(Intent intent, String resolvedType,
@@ -302,7 +353,7 @@ public class ActivityStack {
         if (resultTo == null) {
             shadow.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         }
-        return realStartActivityLocked(sourceRecord.processRecord.appThread, shadow, resolvedType, resultTo, resultWho, requestCode, flags, options);
+        return realStartActivityLocked(callerAppThread(sourceRecord.processRecord.appThread), shadow, resolvedType, resultTo, resultWho, requestCode, flags, options);
     }
 
     private int realStartActivityLocked(IInterface appThread, Intent intent, String resolvedType,
